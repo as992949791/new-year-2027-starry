@@ -926,6 +926,7 @@
       paused: engine.paused,
       musicPlaying: audio.playing,
     }),
+    getFps: () => engine.getFpsStats(),
     jumpToStage: (st) => {
       if (st === 'cosmos') engine.enterCosmos();
       else if (st === 'drawing') engine.startHeartDrawing();
