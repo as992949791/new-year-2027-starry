@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#090517" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>For You · 2027 星河跨年祝福</title>
+  <style>/*__INLINE_CSS__*/</style>
+</head>
+<body>
+  <canvas id="stageCanvas" aria-label="2027 星河跨年祝福动画画布"></canvas>
+
+  <!-- STAGE 1: INTRO ENVELOPE -->
+  <section id="introOverlay" aria-label="启封新年礼物">
+    <div class="intro-stack">
+      <h1 class="for-you-title">For You</h1>
+      <div class="intro-recipient-row">
+        <span class="intro-hairline"></span>
+        <span class="intro-to-text" id="introToText">To: 最爱的你</span>
+        <span class="intro-hairline right"></span>
+      </div>
+
+      <div class="envelope-stage" id="envelopeStage" role="button" tabindex="0" aria-label="点击信封启封">
+        <div class="open-halo-ring"></div>
+        <div class="envelope-beam"></div>
+
+        <!-- Glowing Orbiting Starlight Rings -->
+        <svg class="envelope-orbits" viewBox="0 0 310 220" fill="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="orbGrad1" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#ffd5ec" stop-opacity="0.1" />
+              <stop offset="48%" stop-color="#ffe7ad" stop-opacity="0.82" />
+              <stop offset="100%" stop-color="#f5a2d0" stop-opacity="0.12" />
+            </linearGradient>
+            <linearGradient id="orbGrad2" x1="1" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#ffb8df" stop-opacity="0.12" />
+              <stop offset="55%" stop-color="#fff0c8" stop-opacity="0.65" />
+              <stop offset="100%" stop-color="#d2a8ff" stop-opacity="0.1" />
+            </linearGradient>
+          </defs>
+          <g class="orbit-ring-spin">
+            <ellipse cx="155" cy="110" rx="122" ry="52" stroke="url(#orbGrad1)" stroke-width="1.4" />
+            <ellipse cx="155" cy="110" rx="108" ry="64" stroke="url(#orbGrad2)" stroke-width="1" stroke-dasharray="3 6" transform="rotate(24 155 110)" />
+            <!-- Glowing stars along orbits -->
+            <g class="orbit-spark-1" transform="translate(272 95)">
+              <path d="M0 -8 L2 -2 L8 0 L2 2 L0 8 L-2 2 L-8 0 L-2 -2 Z" fill="#fff6d6" />
+            </g>
+            <g class="orbit-spark-2" transform="translate(52 78)">
+              <path d="M0 -6 L1.5 -1.5 L6 0 L1.5 1.5 L0 6 L-1.5 1.5 L-6 0 L-1.5 -1.5 Z" fill="#ffd4ec" />
+            </g>
+            <circle cx="98" cy="160" r="2.2" fill="#ffe6ae" opacity="0.85" />
+            <circle cx="218" cy="68" r="1.8" fill="#ffd4ec" opacity="0.85" />
+          </g>
+        </svg>
+
+        <!-- 3D Wax-Sealed Parchment Envelope -->
+        <div class="envelope-box">
+          <div class="env-body">
+            <div class="env-inner-letter"></div>
+            <svg class="env-folds-svg" viewBox="0 0 180 122" preserveAspectRatio="none" aria-hidden="true">
+              <path d="M0 122 L82 60 L98 60 L180 122 Z" fill="#f2cf9a" opacity="0.58" />
+              <path d="M0 0 L76 62 L0 122 Z" fill="#f8deb2" opacity="0.48" />
+              <path d="M180 0 L104 62 L180 122 Z" fill="#f5d5a3" opacity="0.48" />
+              <path d="M0 122 L90 56 L180 122" stroke="rgba(180,126,72,0.22)" stroke-width="1" fill="none" />
+            </svg>
+            <div class="env-flap-wrap">
+              <svg class="env-flap-svg" viewBox="0 0 180 74" preserveAspectRatio="none" aria-hidden="true">
+                <defs>
+                  <linearGradient id="flapG" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#fffef9" />
+                    <stop offset="100%" stop-color="#f7dfb8" />
+                  </linearGradient>
+                </defs>
+                <path d="M2 0 L178 0 C180 0 180 3 178 5 L94 69 C91.5 71 88.5 71 86 69 L2 5 C0 3 0 0 2 0 Z" fill="url(#flapG)" />
+              </svg>
+            </div>
+            <div class="env-wax-seal" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M12 21s-7.4-4.7-9.6-9.2C.8 8.3 2.7 4.5 6.4 4.2c2.1-.2 4 1 5.6 2.9 1.6-1.9 3.5-3.1 5.6-2.9 3.7.3 5.6 4.1 4 7.6C19.4 16.3 12 21 12 21z"/></svg>
+            </div>
+            <span class="env-tiny-star" aria-hidden="true">✧</span>
+          </div>
+        </div>
+      </div>
+
+      <p class="intro-prompt" id="introPrompt">是否要收下这份新年礼物？</p>
+      <button class="intro-open-btn" id="openGiftBtn" type="button">
+        <span>✧</span>
+        <span>轻触启封</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- TOP-RIGHT GESTURE STATUS HUD -->
+  <div id="gestureHud">
+    <div class="gesture-pill">
+      <div class="gesture-pill-main" id="gesturePillToggle" title="点击展开手势快捷触发">
+        <span class="gesture-dot"></span>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M18 11V6a2 2 0 0 0-4 0v4"/><path d="M14 10V4a2 2 0 0 0-4 0v6"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/>
+          <path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.8-5.9-2.4L3.3 16.5a2 2 0 0 1 2.8-2.8L8 15"/>
+        </svg>
+        <span id="gestureStatusText">移动手掌旋转</span>
+      </div>
+      <span class="gesture-sep"></span>
+      <button class="gesture-close" id="gestureCloseBtn" type="button" aria-label="关闭手势模式">×</button>
+    </div>
+    <div class="gesture-quick-bar" id="gestureQuickBar">
+      <button class="g-chip" id="gActGather" type="button">✊ 聚心</button>
+      <button class="g-chip" id="gActCatch" type="button">🤏 抓祝福</button>
+      <button class="g-chip" id="gActFirework" type="button">✨ 烟花</button>
+      <button class="g-chip" id="gActCam" type="button">📷 摄像头</button>
+    </div>
+    <video id="camPreview" playsinline muted autoplay></video>
+  </div>
+
+  <!-- BOTTOM FLOATING DOCK -->
+  <nav id="dockContainer" class="collapsed is-hidden" aria-label="画面与互动控制栏">
+    <div class="dock-shell">
+      <div class="dock-pill" id="dockPill">
+        <!-- Group 1 (Row 1 on mobile) -->
+        <div class="dock-group">
+          <button class="dock-btn" id="btnGesture" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-4 0v4"/><path d="M14 10V4a2 2 0 0 0-4 0v6"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.8-5.9-2.4L3.3 16.5a2 2 0 0 1 2.8-2.8L8 15"/></svg>
+            <span>手势</span>
+          </button>
+          <div class="theme-orbs" id="dockThemeOrbs" role="group" aria-label="切换主题色"></div>
+          <span class="dock-divider"></span>
+          <button class="dock-btn" id="btnReplay" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+            <span>重播</span>
+          </button>
+          <button class="dock-btn" id="btnPause" type="button">
+            <svg id="pauseIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="8" y1="5" x2="8" y2="19"/><line x1="16" y1="5" x2="16" y2="19"/></svg>
+            <span id="pauseLabel">暂停</span>
+          </button>
+        </div>
+
+        <!-- Group 2 (Row 2 on mobile) -->
+        <div class="dock-group">
+          <button class="dock-btn" id="btnMusic" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+            <span>音乐</span>
+          </button>
+          <button class="dock-btn" id="btnTracks" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><line x1="4" y1="6" x2="16" y2="6"/><line x1="4" y1="12" x2="13" y2="12"/><line x1="4" y1="18" x2="11" y2="18"/><path d="M18 10v8a2 2 0 1 1-2-2"/></svg>
+            <span>曲目</span>
+          </button>
+          <button class="dock-btn" id="btnAtmo" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z"/></svg>
+            <span>氛围</span>
+          </button>
+          <button class="dock-btn" id="btnLetter" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><polyline points="3 7 12 13 21 7"/></svg>
+            <span>信笺</span>
+          </button>
+          <button class="dock-btn" id="btnCustom" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+            <span>定制</span>
+          </button>
+        </div>
+      </div>
+
+      <button class="dock-collapse-btn" id="dockToggleBtn" type="button" aria-label="展开或收起控制栏">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ATMOSPHERE POPOVER (1:1 Match to f_039 / f_044 / f_048) -->
+  <aside id="atmoPopover" class="popover-panel" aria-label="星海氛围与漫游模式">
+    <div class="pop-sec">
+      <div class="pop-sec-head">
+        <span class="pop-sec-title">漫游模式</span>
+      </div>
+      <div class="roam-grid" id="roamModeGrid">
+        <button class="roam-card" data-roam="orbit" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><ellipse cx="12" cy="12" rx="9" ry="4" transform="rotate(-24 12 12)"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/></svg>
+          <span>星河环绕</span>
+        </button>
+        <button class="roam-card" data-roam="warp" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><line x1="12" y1="3" x2="12" y2="8"/><line x1="12" y1="16" x2="12" y2="21"/><line x1="3" y1="12" x2="8" y2="12"/><line x1="16" y1="12" x2="21" y2="12"/><line x1="5.6" y1="5.6" x2="9" y2="9"/><line x1="15" y1="15" x2="18.4" y2="18.4"/><line x1="18.4" y1="5.6" x2="15" y2="9"/><line x1="9" y1="15" x2="5.6" y2="18.4"/></svg>
+          <span>星海穿梭</span>
+        </button>
+        <button class="roam-card" data-roam="vortex" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 12c0-1.6 1.4-2.8 3-2.5 2.4.4 3.7 3 3 5.4-1 3.3-4.7 5-8 3.9-4.2-1.4-6.3-6.2-4.8-10.4 1.6-4.4 6.6-6.6 11-5"/></svg>
+          <span>星云旋涡</span>
+        </button>
+        <button class="roam-card" data-roam="free" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.5-1.5 2.5-3.2 2.5-5.2A4.8 4.8 0 0 0 12 6.8 4.8 4.8 0 0 0 2.5 8.8c0 2 1 3.7 2.5 5.2L12 20.5 19 14z"/></svg>
+          <span>星语漫游</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="pop-sec">
+      <div class="pop-sec-head">
+        <span class="pop-sec-title">星海氛围预设</span>
+        <span class="pop-sec-sub">3D 场景实时切换</span>
+      </div>
+      <div class="atmo-grid" id="atmoPresetGrid">
+        <button class="atmo-card" data-atmo="romantic" type="button">
+          <span class="check-badge">✓</span>
+          <span class="atmo-icon-circle">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3.5"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4"/></svg>
+          </span>
+          <span class="atmo-name">浪漫星海</span>
+          <span class="atmo-desc">心云轨道环绕</span>
+        </button>
+        <button class="atmo-card" data-atmo="snow" type="button">
+          <span class="check-badge">✓</span>
+          <span class="atmo-icon-circle">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="12" y1="3" x2="12" y2="21"/><line x1="4.2" y1="7.5" x2="19.8" y2="16.5"/><line x1="19.8" y1="7.5" x2="4.2" y2="16.5"/></svg>
+          </span>
+          <span class="atmo-name">漫天飘雪</span>
+          <span class="atmo-desc">晶莹雪花纷飞</span>
+        </button>
+        <button class="atmo-card" data-atmo="meteor" type="button">
+          <span class="check-badge">✓</span>
+          <span class="atmo-icon-circle">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M16 5l-9 9"/><path d="M15 4l5 5"/><circle cx="7" cy="15" r="2.2"/></svg>
+          </span>
+          <span class="atmo-name">流星萤火</span>
+          <span class="atmo-desc">暖光流萤流星雨</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="pop-hr"></div>
+
+    <div class="pop-sec">
+      <div class="pop-sec-head">
+        <span class="pop-sec-title">绘心背景</span>
+        <span class="pop-sec-sub">点选即重播绘心</span>
+      </div>
+      <div class="bg-grid" id="drawBgGrid">
+        <button class="bg-thumb-card" data-bg="whale" type="button">
+          <span class="check-badge">✓</span>
+          <canvas class="bg-thumb-canvas" id="thumbWhale" width="160" height="120"></canvas>
+          <span>星海鲸梦</span>
+        </button>
+        <button class="bg-thumb-card" data-bg="lantern" type="button">
+          <span class="check-badge">✓</span>
+          <canvas class="bg-thumb-canvas" id="thumbLantern" width="160" height="120"></canvas>
+          <span>玫瑰灯海</span>
+        </button>
+        <button class="bg-thumb-card" data-bg="sakura" type="button">
+          <span class="check-badge">✓</span>
+          <canvas class="bg-thumb-canvas" id="thumbSakura" width="160" height="120"></canvas>
+          <span>樱花信笺</span>
+        </button>
+      </div>
+      <button class="classic-toggle" id="classicToggleBtn" type="button">
+        <span class="arrow">▸</span>
+        <span>经典底色</span>
+      </button>
+      <div class="classic-swatches" id="classicSwatches"></div>
+    </div>
+  </aside>
+
+  <!-- TRACK PICKER POPOVER -->
+  <aside id="trackPopover" class="popover-panel" aria-label="背景音乐曲目选择">
+    <div class="pop-sec-head">
+      <span class="pop-sec-title">选择背景曲目</span>
+      <span class="pop-sec-sub">纯内置声源 · 离线可听</span>
+    </div>
+    <div class="track-list" id="trackList"></div>
+  </aside>
+
+  <!-- NEW YEAR LETTER MODAL ("信笺", 1:1 Match to f_057 / f_058) -->
+  <div id="letterBackdrop" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="新年信笺">
+    <div class="letter-card-outer" id="letterCard">
+      <div class="letter-card-inner">
+        <div class="letter-tag" id="letterTag">✦ NEW YEAR LETTER ✦</div>
+        <h2 class="letter-to" id="letterTo">TO: 最爱的你</h2>
+        <div class="letter-divider"></div>
+        <div class="letter-body" id="letterBody"></div>
+        <button class="letter-emblem" id="letterEmblemBtn" type="button" aria-label="重播信笺动效">✦</button>
+        <div class="letter-sign" id="letterSign">—— 来自星河的祝福</div>
+        <div class="letter-hint">轻触空白处收起信笺</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CUSTOMIZATION MODAL ("定制", 1:1 Match to f_051-f_055) -->
+  <div id="customBackdrop" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="定制祝福与分享">
+    <div class="custom-modal">
+      <div class="cm-header">
+        <div class="cm-tabs">
+          <button class="cm-tab active" data-tab="bless" type="button">写祝福</button>
+          <button class="cm-tab" data-tab="visual" type="button">画面调节</button>
+          <button class="cm-tab" data-tab="share" type="button">分享贺卡</button>
+        </div>
+        <button class="cm-close" id="customCloseBtn" type="button" aria-label="关闭定制窗口">×</button>
+      </div>
+
+      <div class="cm-body">
+        <!-- Tab 1: 写祝福 -->
+        <div class="cm-pane active" id="pane-bless">
+          <div class="field-head">
+            <span class="field-label">节日与表白场景预设</span>
+            <span class="field-meta" id="presetNameMeta">跨年元旦</span>
+          </div>
+          <div class="preset-chips" id="presetChips"></div>
+
+          <div class="field-head">
+            <span class="field-label">主题配色</span>
+            <span class="field-meta" id="themeNameMeta">粉雪玫瑰</span>
+          </div>
+          <div class="cm-orbs" id="customThemeOrbs"></div>
+
+          <div class="form-row-2">
+            <div class="form-group">
+              <label for="inpTo">收礼人称呼</label>
+              <input class="form-input" id="inpTo" type="text" maxlength="24" placeholder="例如：最爱的你 / 宝贝" />
+            </div>
+            <div class="form-group">
+              <label for="inpFrom">落款签名</label>
+              <input class="form-input" id="inpFrom" type="text" maxlength="24" placeholder="例如：来自星河的祝福" />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="inpEnvTitle">开场礼盒标题</label>
+            <input class="form-input" id="inpEnvTitle" type="text" maxlength="36" placeholder="是否要收下这份新年礼物？" />
+          </div>
+
+          <div class="form-group">
+            <label for="inpLetter">核心告白语 / 信笺正文（每行一句）</label>
+            <textarea class="form-textarea" id="inpLetter" rows="4" placeholder="2027，你好。&#10;愿你眼里有星河..."></textarea>
+          </div>
+
+          <div class="form-group">
+            <label for="inpCustomPhrases">自定义漂浮祝福语（选填，每行一条）</label>
+            <textarea class="form-textarea" id="inpCustomPhrases" rows="3" placeholder="留空则使用当前节日专属祝福语库"></textarea>
+          </div>
+        </div>
+
+        <!-- Tab 2: 画面调节 -->
+        <div class="cm-pane" id="pane-visual">
+          <div class="slider-row">
+            <div class="field-head">
+              <span class="field-label">祝福词密度</span>
+              <span class="field-meta" id="valDensity">100%</span>
+            </div>
+            <input type="range" id="rngDensity" min="0.5" max="1.4" step="0.1" value="1" />
+          </div>
+          <div class="slider-row">
+            <div class="field-head">
+              <span class="field-label">星海漫游速度</span>
+              <span class="field-meta" id="valSpeed">1.0x</span>
+            </div>
+            <input type="range" id="rngSpeed" min="0.4" max="2.0" step="0.1" value="1" />
+          </div>
+          <div class="slider-row">
+            <div class="field-head">
+              <span class="field-label">星尘粒子强度</span>
+              <span class="field-meta" id="valParticles">100%</span>
+            </div>
+            <input type="range" id="rngParticles" min="0.5" max="1.3" step="0.1" value="1" />
+          </div>
+          <div class="slider-row">
+            <div class="field-head">
+              <span class="field-label">漂浮文字大小</span>
+              <span class="field-meta" id="valFontScale">100%</span>
+            </div>
+            <input type="range" id="rngFontScale" min="0.75" max="1.35" step="0.05" value="1" />
+          </div>
+          <div class="switch-row">
+            <span class="field-label">自动缓慢旋转视角</span>
+            <input type="checkbox" id="chkAutoRotate" checked style="width:20px;height:20px;accent-color:var(--accent);" />
+          </div>
+        </div>
+
+        <!-- Tab 3: 分享贺卡 -->
+        <div class="cm-pane" id="pane-share">
+          <div class="share-box">
+            <p class="share-tip">把你写好的称呼、信笺与星海风格打包进专属链接，直接发给对象，手机微信 / 浏览器点开即可直达这份礼物。</p>
+            <div class="share-url-row">
+              <input class="form-input share-url-input" id="shareUrlInput" type="text" readonly />
+              <button class="share-copy-btn" id="copyShareBtn" type="button">复制链接</button>
+            </div>
+            <div class="qr-wrap">
+              <canvas id="shareQrCanvas" width="168" height="168"></canvas>
+            </div>
+            <p class="share-tip" style="font-size:12px;">长按保存或直接微信扫码，也可点击下方“保存画面 · PNG”留念</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="cm-footer">
+        <button class="btn-save-png" id="savePngBtn" type="button">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+          <span>保存画面 · PNG</span>
+        </button>
+        <button class="btn-apply-replay" id="applyReplayBtn" type="button">应用并重播</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <script>/*__INLINE_JS__*/</script>
+</body>
+</html>
