@@ -105,6 +105,7 @@
         els.introOverlay.classList.add('is-hidden');
         els.dockContainer.classList.remove('is-hidden');
       } else if (stage === 'cosmos') {
+        els.introOverlay.classList.add('is-hidden');
         els.dockContainer.classList.remove('is-hidden');
         if (engine.gestureActive) {
           els.gestureHud.classList.add('visible');
