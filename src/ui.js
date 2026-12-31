@@ -692,6 +692,7 @@
   });
 
   els.gActFirework.addEventListener('click', () => {
+    engine.setGatherHeart(false);
     els.gActGather.classList.remove('active');
     engine.releaseCaughtAndFirework();
   });
@@ -823,6 +824,18 @@
   window.addEventListener('resize', () => {
     if (resizeTimer) clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => engine.resize(), 120);
+  });
+
+  // Re-hydrate if share link hash changes in the same browser tab
+  window.addEventListener('hashchange', () => {
+    const fresh = decodeShareConfig();
+    Object.assign(config, fresh);
+    applyThemeVars();
+    syncIntroTexts();
+    syncPresetChipActive();
+    syncAtmoSelections();
+    engine.applyConfigChanges({ rebuildWords: true, rebuildBg: true });
+    engine.replayFromEnvelope();
   });
 
   // WeChat audio unlock bridge

@@ -206,17 +206,17 @@ class StarryEngine {
     ];
 
     const rowsMobile = [
-      { y: -0.29, items: [{ x: -0.20 }, { x: 0.20 }], sz: 14.5 },
+      { y: -0.29, items: [{ x: -0.21 }, { x: 0.21 }], sz: 14.5 },
       { y: -0.24, items: [{ x: -0.32 }, { x: -0.11 }, { x: 0.11 }, { x: 0.32 }], sz: 11.2 },
       { y: -0.19, items: [{ x: -0.34 }, { x: -0.115 }, { x: 0.115 }, { x: 0.34 }], sz: 11.8 },
       { y: -0.135, items: [{ x: -0.34 }, { x: -0.115 }, { x: 0.115 }, { x: 0.34 }], sz: 11.8 },
-      { y: -0.08, items: [{ x: -0.30 }, { x: 0.0 }, { x: 0.30 }], sz: 12.6 },
-      { y: -0.025, items: [{ x: -0.28 }, { x: 0.0 }, { x: 0.28 }], sz: 12.6 },
-      { y: 0.03, items: [{ x: -0.24 }, { x: 0.0 }, { x: 0.24 }], sz: 12.6 },
-      { y: 0.085, items: [{ x: -0.20 }, { x: 0.0 }, { x: 0.20 }], sz: 12.4 },
-      { y: 0.14, items: [{ x: -0.16 }, { x: 0.16 }], sz: 13.5 },
-      { y: 0.195, items: [{ x: -0.11 }, { x: 0.11 }], sz: 13.5 },
-      { y: 0.25, items: [{ x: 0.0 }], sz: 15 },
+      { y: -0.08, items: [{ x: -0.31 }, { x: 0.0 }, { x: 0.31 }], sz: 12.4 },
+      { y: -0.025, items: [{ x: -0.28 }, { x: 0.0 }, { x: 0.28 }], sz: 12.4 },
+      { y: 0.03, items: [{ x: -0.25 }, { x: 0.0 }, { x: 0.25 }], sz: 12.2 },
+      { y: 0.088, items: [{ x: -0.21 }, { x: 0.21 }], sz: 12.8 },
+      { y: 0.142, items: [{ x: -0.17 }, { x: 0.17 }], sz: 13.2 },
+      { y: 0.196, items: [{ x: -0.12 }, { x: 0.12 }], sz: 13.2 },
+      { y: 0.25, items: [{ x: 0.0 }], sz: 14.5 },
       { y: 0.298, items: [{ x: 0.0 }], sz: 12.5 },
     ];
 
@@ -228,17 +228,17 @@ class StarryEngine {
           gx: this.w * (0.5 + it.x),
           gy: this.h * (0.50 + row.y),
           gSize: row.sz,
-          crowded: row.items.length >= 4,
+          crowded: row.items.length >= 3,
         });
       });
     });
 
-    // Place shorter 4-char phrases into crowded 4-item rows so words never collide on 375px-390px mobile!
+    // Place shorter <=5-char phrases into 3-4 item rows and longer phrases into roomy 1-2 item rows so words NEVER touch on 375px-390px mobile!
     const shortWords = [];
     const longWords = [];
     this.words3D.forEach((wd) => {
       wd.inGather = false;
-      if (wd.text.length <= 4) shortWords.push(wd);
+      if (wd.text.length <= 5) shortWords.push(wd);
       else longWords.push(wd);
     });
     const assignSlot = (wd, sl) => {
@@ -1142,9 +1142,10 @@ class StarryEngine {
   }
 
   /* 3D Rotation + Perspective Projection helper */
-  project3D(x, y, z, fov, camDist) {
-    const cy = Math.cos(this.yaw);
-    const sy = Math.sin(this.yaw);
+  project3D(x, y, z, fov, camDist, customYaw) {
+    const useYaw = customYaw !== undefined ? customYaw : this.yaw;
+    const cy = Math.cos(useYaw);
+    const sy = Math.sin(useYaw);
     const cp = Math.cos(this.pitch);
     const sp = Math.sin(this.pitch);
 
@@ -1410,12 +1411,13 @@ class StarryEngine {
       }
     }
 
-    // 3. Render 3D volumetric sparkling particle heart
+    // 3. Render 3D volumetric sparkling particle heart (gently sways ±28° so silhouette stays majestically heart-shaped like reference f_040-f_049!)
+    const heartYaw = Math.sin(this.yaw) * 0.46;
     const boost = this.config.particleBoost || 1;
     const pCount = Math.min(this.heartParticles3D.length, Math.floor(this.heartParticles3D.length * boost));
     for (let i = 0; i < pCount; i++) {
       const p = this.heartParticles3D[i];
-      const proj = this.project3D(p.x * beat, p.y * beat, p.z * beat, fov, camDist);
+      const proj = this.project3D(p.x * beat, p.y * beat, p.z * beat, fov, camDist, heartYaw);
       if (!proj) continue;
       const tw = 0.6 + 0.4 * Math.sin(this.globalTime * p.twinkle + p.phase);
       const sz = Math.max(0.7, p.size * proj.scale * 1.25);
