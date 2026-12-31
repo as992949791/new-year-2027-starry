@@ -154,19 +154,33 @@ const FESTIVAL_PRESETS = {
     envelopeTitle: '是否要收下这份新年礼物？',
     letterTag: 'NEW YEAR LETTER',
     letterLines: [
-      '2027，你好。',
-      '愿你眼里有星河，',
-      '心中有热爱，',
-      '奔赴的每一场山海，都值得。'
+      '亲爱的蓓蓓：',
+      '',
+      '2026 的最后一页要翻过去啦，',
+      '回头看这一年，最让我觉得踏实和幸运的事，',
+      '就是身边的那个人一直都是你。',
+      '',
+      '谢谢你陪我走过那么多平凡又闪闪发光的日子，',
+      '不管外面多吵多忙，',
+      '只要想到你，心里就一下子软下来、暖起来。',
+      '',
+      '新的一年，不求事事完美，',
+      '只希望你每天都能吃饱睡好、少熬夜、少操心，',
+      '难过的时候有人抱，开心的时候有人一起笑。',
+      '',
+      '2027，你好呀。',
+      '愿你眼里永远有星河，心里永远有热爱，',
+      '往后的春夏秋冬、每一场烟火和日落，',
+      '我都想牵着你的手，慢慢一起走。'
     ],
     phrases: [
-      '2027你好', '新年快乐呀', '跨年快乐', '新岁启封', '万象更新',
+      '2027你好', '蓓蓓新年快乐', '新年快乐呀', '跨年快乐', '新岁启封', '万象更新',
       '烟火向星辰', '所求皆如愿', '万事皆胜意', '岁岁常欢愉', '年年有今日',
       '岁岁有今朝', '多喜乐，长安宁', '平安喜乐', '顺顺利利', '好运连连',
       '前程似锦', '未来可期', '梦想成真', '所行化坦途', '奔赴下一场山海',
       '暴富暴美', '一切都会变好的', '愿所有烦恼都消失', '保持微笑呀', '保持好心情',
       '要相信自己奥', '好好爱自己', '照顾好自己', '别熬夜', '早点休息',
-      '期待下一次见面'
+      '好好吃饭', '有你在真好', '要一直开心呀', '一起看烟花'
     ]
   },
   birthday: {
@@ -219,12 +233,12 @@ const CLASSIC_DRAW_COLORS = [
 const DEFAULT_CONFIG = {
   preset: 'newyear',
   theme: 'rose',
-  to: '最爱的你',
-  from: '来自星河的祝福',
+  to: '蓓蓓',
+  from: '一直陪在你身边的我',
   envelopeTitle: '是否要收下这份新年礼物？',
   letterLines: FESTIVAL_PRESETS.newyear.letterLines.join('\n'),
   customPhrases: '',
-  roamMode: 'free', // 'orbit' | 'warp' | 'vortex' | 'free'
+  roamMode: 'orbit', // Default to 'orbit' so the central glowing 3D particle heart & Saturn rings appear immediately!
   atmosphere: 'meteor', // 'romantic' | 'snow' | 'meteor'
   drawBg: 'sakura', // 'whale' | 'lantern' | 'sakura' | 'classic-*'
   density: 1.0,

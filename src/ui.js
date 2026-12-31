@@ -10,6 +10,8 @@
     introPrompt: document.getElementById('introPrompt'),
     envelopeStage: document.getElementById('envelopeStage'),
     openGiftBtn: document.getElementById('openGiftBtn'),
+    heartHintPill: document.getElementById('heartHintPill'),
+    heartHintText: document.getElementById('heartHintText'),
 
     gestureHud: document.getElementById('gestureHud'),
     gesturePillToggle: document.getElementById('gesturePillToggle'),
@@ -94,6 +96,16 @@
     els.gestureStatusText.textContent = text;
   }
 
+  function syncHeartHintVisibility() {
+    const show = engine.stage === 'cosmos'
+      && config.roamMode !== 'free'
+      && !engine.gatherMode
+      && !engine.caughtText
+      && !els.letterBackdrop.classList.contains('open')
+      && !els.customBackdrop.classList.contains('open');
+    els.heartHintPill.classList.toggle('visible', show);
+  }
+
   const engine = new StarryEngine(canvas, config, {
     onStageChange(stage) {
       if (stage === 'intro') {
@@ -111,6 +123,7 @@
           els.gestureHud.classList.add('visible');
         }
       }
+      syncHeartHintVisibility();
     },
     onBurst() {
       audio.sfxFirework();
@@ -118,10 +131,12 @@
     onCatch() {
       audio.sfxCatch();
       setGestureStatus('捏合 · 抓住祝福');
+      syncHeartHintVisibility();
     },
     onFirework() {
       audio.sfxFirework();
       setGestureStatus('松手 · 烟花');
+      syncHeartHintVisibility();
       setTimeout(() => {
         if (!engine.gatherMode && !engine.caughtText) {
           setGestureStatus('移动手掌旋转');
@@ -148,6 +163,7 @@
   function syncIntroTexts() {
     els.introToText.textContent = `To: ${config.to}`;
     els.introPrompt.textContent = config.envelopeTitle;
+    els.heartHintText.textContent = `轻触爱心 · 拆开给${config.to}的信`;
   }
 
   function closeAllPopovers() {
@@ -368,6 +384,7 @@
       syncAtmoSelections();
       if (engine.stage !== 'cosmos') engine.enterCosmos();
       engine.setGatherHeart(false);
+      syncHeartHintVisibility();
     });
   });
 
@@ -406,36 +423,57 @@
     els.letterTo.textContent = `TO: ${config.to}`;
     els.letterSign.textContent = `—— ${config.from}`;
     els.letterBackdrop.classList.add('open');
+    syncHeartHintVisibility();
     playLetterReveal();
   }
 
   function playLetterReveal() {
     letterTimers.forEach(clearTimeout);
     letterTimers = [];
-    const lines = (config.letterLines || '')
-      .split('\n')
-      .map((s) => s.trim())
-      .filter(Boolean);
+    const rawLines = (config.letterLines || '').split('\n');
     els.letterBody.innerHTML = '';
-    lines.forEach((line, idx) => {
+    els.letterBody.scrollTop = 0;
+    let visibleIdx = 0;
+    rawLines.forEach((raw) => {
+      const line = raw.trim();
+      if (!line) {
+        const gap = document.createElement('div');
+        gap.className = 'letter-stanza-gap';
+        els.letterBody.appendChild(gap);
+        return;
+      }
       const p = document.createElement('div');
       p.className = 'letter-line';
       p.textContent = line;
       els.letterBody.appendChild(p);
-      const t = setTimeout(() => p.classList.add('revealed'), 180 + idx * 520);
+      const delay = 140 + visibleIdx * 230;
+      visibleIdx++;
+      const t = setTimeout(() => p.classList.add('revealed'), delay);
       letterTimers.push(t);
     });
   }
 
+  function triggerHeartToLetter() {
+    engine.pulseHeartTapBurst();
+    audio.sfxSparkle();
+    setTimeout(() => openLetterModal(), 180);
+  }
+
   els.btnLetter.addEventListener('click', openLetterModal);
+  els.heartHintPill.addEventListener('click', (e) => {
+    e.stopPropagation();
+    triggerHeartToLetter();
+  });
   els.letterEmblemBtn.addEventListener('click', (e) => {
     e.stopPropagation();
-    audio.sfxSparkle();
+    audio.sfxFirework();
+    engine.pulseHeartTapBurst();
     playLetterReveal();
   });
   els.letterBackdrop.addEventListener('click', (e) => {
     if (e.target === els.letterBackdrop) {
       els.letterBackdrop.classList.remove('open');
+      syncHeartHintVisibility();
     }
   });
 
@@ -458,6 +496,7 @@
     syncPresetChipActive();
     refreshShareLink();
     els.customBackdrop.classList.add('open');
+    syncHeartHintVisibility();
   }
 
   function updateSliderLabels() {
@@ -468,8 +507,8 @@
   }
 
   function readDraftInputsToConfig() {
-    config.to = els.inpTo.value.trim() || '最爱的你';
-    config.from = els.inpFrom.value.trim() || '来自星河的祝福';
+    config.to = els.inpTo.value.trim() || '蓓蓓';
+    config.from = els.inpFrom.value.trim() || '一直陪在你身边的我';
     config.envelopeTitle = els.inpEnvTitle.value.trim() || '是否要收下这份新年礼物？';
     config.letterLines = els.inpLetter.value.trim() || FESTIVAL_PRESETS[config.preset].letterLines.join('\n');
     config.customPhrases = els.inpCustomPhrases.value.trim();
@@ -490,9 +529,15 @@
   }
 
   els.btnCustom.addEventListener('click', openCustomModal);
-  els.customCloseBtn.addEventListener('click', () => els.customBackdrop.classList.remove('open'));
+  els.customCloseBtn.addEventListener('click', () => {
+    els.customBackdrop.classList.remove('open');
+    syncHeartHintVisibility();
+  });
   els.customBackdrop.addEventListener('click', (e) => {
-    if (e.target === els.customBackdrop) els.customBackdrop.classList.remove('open');
+    if (e.target === els.customBackdrop) {
+      els.customBackdrop.classList.remove('open');
+      syncHeartHintVisibility();
+    }
   });
 
   document.querySelectorAll('.cm-tab').forEach((tab) => {
@@ -563,6 +608,7 @@
       }
     } catch { /* ignore */ }
     els.customBackdrop.classList.remove('open');
+    syncHeartHintVisibility();
     engine.applyConfigChanges({ rebuildWords: true, rebuildBg: true });
     engine.replayFromEnvelope();
     showToast('已应用定制并重新启封');
@@ -679,6 +725,7 @@
     const next = !engine.gatherMode;
     engine.setGatherHeart(next);
     els.gActGather.classList.toggle('active', next);
+    syncHeartHintVisibility();
     setGestureStatus(next ? '握拳 · 聚心' : '张掌 · 散开');
     if (!next) {
       setTimeout(() => {
@@ -727,6 +774,7 @@
         triggeredLongPress = true;
         engine.setGatherHeart(true);
         els.gActGather.classList.add('active');
+        syncHeartHintVisibility();
         if (engine.gestureActive) setGestureStatus('握拳 · 聚心');
       }
     }, 440);
@@ -769,6 +817,7 @@
     if (triggeredLongPress) {
       engine.setGatherHeart(false);
       els.gActGather.classList.remove('active');
+      syncHeartHintVisibility();
       if (engine.gestureActive) setGestureStatus('张掌 · 散开');
       return;
     }
@@ -783,10 +832,17 @@
       if (engine.gatherMode) {
         engine.setGatherHeart(false);
         els.gActGather.classList.remove('active');
+        syncHeartHintVisibility();
         if (engine.gestureActive) setGestureStatus('张掌 · 散开');
         return;
       }
-      // Double-tap -> heart firework at tap point
+      // Priority 1: Tap directly on the glowing central 3D particle heart -> open warm letter to 蓓蓓!
+      if (engine.hitTestCenterHeart(e.clientX, e.clientY)) {
+        triggerHeartToLetter();
+        return;
+      }
+
+      // Double-tap elsewhere -> heart firework at tap point
       const now = Date.now();
       if (now - lastTapTime < 300) {
         lastTapTime = 0;

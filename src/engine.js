@@ -49,6 +49,8 @@ class StarryEngine {
     this.meteors = [];
     this.heartFireworks = [];
     this.gatherTrails = [];
+    this.heartTapSparks = [];
+    this.heartCenterScreen = { sx: this.w * 0.5, sy: this.h * 0.48, radius: 110 };
 
     // Drawing stage progress
     this.drawDuration = 4.6;
@@ -260,54 +262,57 @@ class StarryEngine {
     }
   }
 
-  /* Volumetric 3D glowing particle heart (exact match to f_040-f_049!) */
+  /* Volumetric 3D glowing particle heart (1:1 match to reference glowing pink stardust heart!) */
   initParticleHeart3D() {
     this.heartParticles3D = [];
     const isMobile = this.w < 640;
-    const count = isMobile ? 2000 : 2800;
-    const scale = 12.2;
+    const count = isMobile ? 2600 : 3400;
+    const scale = 12.6;
 
     for (let i = 0; i < count; i++) {
       const t = Math.random() * Math.PI * 2;
       const hx = 16 * Math.pow(Math.sin(t), 3);
       const hy = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
 
-      // Dense glittering outer contour shell (80%) + glowing stardust core (20%)
-      const isRim = Math.random() < 0.80;
-      const fill = isRim ? (0.87 + Math.random() * 0.16) : (0.15 + Math.pow(Math.random(), 0.55) * 0.72);
-      const thickness = (1 - Math.abs(fill - 0.58) * 1.1) * 58;
-      const zSpread = (Math.random() - 0.5) * Math.max(18, thickness * 1.45);
-      const jitter = isRim ? (Math.random() - 0.5) * 9.5 : (Math.random() - 0.5) * 16;
+      // Plump luminous shell: 86% concentrated around a richly feathered outer rim band, 14% subtle airy core dust
+      const rMode = Math.random();
+      const isRim = rMode < 0.86;
+      const fill = isRim
+        ? (0.78 + Math.pow(Math.random(), 0.72) * 0.27)
+        : (0.16 + Math.pow(Math.random(), 0.6) * 0.62);
+      const thickness = isRim ? (42 + (1 - Math.abs(fill - 0.92) * 3) * 28) : 52;
+      const zSpread = (Math.random() - 0.5) * Math.max(22, thickness * 1.45);
+      const jitter = isRim ? (Math.random() - 0.5) * 12.5 : (Math.random() - 0.5) * 16;
 
       this.heartParticles3D.push({
         x: hx * scale * fill + jitter,
         y: hy * scale * fill + jitter,
         z: zSpread,
-        size: isRim ? (0.85 + Math.random() * 1.95) : (0.65 + Math.random() * 1.25),
-        bright: isRim ? (0.6 + Math.random() * 0.4) : (0.28 + Math.random() * 0.42),
+        size: isRim ? (0.85 + Math.random() * 2.05) : (0.6 + Math.random() * 1.15),
+        bright: isRim ? (0.62 + Math.random() * 0.38) : (0.20 + Math.random() * 0.32),
         colorIdx: Math.floor(Math.random() * 5),
         phase: Math.random() * Math.PI * 2,
-        twinkle: 1.5 + Math.random() * 3.5,
+        twinkle: 1.6 + Math.random() * 3.8,
       });
     }
   }
 
-  /* 3 tilted Saturn-like glittering orbital starlight rings around the 3D particle heart */
+  /* 3 sweeping tilted Saturn-like glittering orbital starlight rings around the 3D particle heart */
   initOrbitRings() {
     this.orbitRings = [
-      { rx: 325, rz: 145, tiltX: 0.45, tiltZ: -0.34, speed: 0.28, pts: [] },
-      { rx: 285, rz: 132, tiltX: -0.34, tiltZ: 0.40, speed: -0.22, pts: [] },
-      { rx: 365, rz: 112, tiltX: 0.22, tiltZ: 0.20, speed: 0.16, pts: [] },
+      { rx: 350, rz: 132, tiltX: 0.42, tiltZ: -0.26, speed: 0.26, pts: [] },
+      { rx: 315, rz: 125, tiltX: -0.34, tiltZ: 0.42, speed: -0.20, pts: [] },
+      { rx: 390, rz: 110, tiltX: 0.22, tiltZ: 0.16, speed: 0.14, pts: [] },
     ];
-    const ptsPerRing = this.w < 640 ? 180 : 250;
+    const ptsPerRing = this.w < 640 ? 220 : 300;
     this.orbitRings.forEach((ring) => {
       for (let i = 0; i < ptsPerRing; i++) {
         ring.pts.push({
-          angle: (i / ptsPerRing) * Math.PI * 2 + Math.random() * 0.08,
-          rJitter: (Math.random() - 0.5) * 10,
-          yJitter: (Math.random() - 0.5) * 7,
-          size: 0.8 + Math.random() * 1.5,
-          alpha: 0.42 + Math.random() * 0.55,
+          angle: (i / ptsPerRing) * Math.PI * 2 + (Math.random() - 0.5) * 0.05,
+          rJitter: (Math.random() - 0.5) * 8,
+          yJitter: (Math.random() - 0.5) * 6,
+          size: 0.75 + Math.random() * 1.45,
+          alpha: 0.48 + Math.random() * 0.5,
         });
       }
     });
@@ -661,6 +666,33 @@ class StarryEngine {
     });
   }
 
+  hitTestCenterHeart(px, py) {
+    if (this.stage !== 'cosmos' || this.config.roamMode === 'free' || this.gatherMode || this.caughtText) {
+      return false;
+    }
+    const { sx, sy, radius } = this.heartCenterScreen;
+    return Math.hypot(px - sx, py - sy) <= Math.max(85, radius * 1.08);
+  }
+
+  pulseHeartTapBurst() {
+    const { sx, sy } = this.heartCenterScreen;
+    const theme = this.getTheme();
+    for (let i = 0; i < 36; i++) {
+      const a = (i / 36) * Math.PI * 2 + Math.random() * 0.2;
+      const spd = 75 + Math.random() * 190;
+      this.heartTapSparks.push({
+        x: sx,
+        y: sy,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd,
+        size: 4 + Math.random() * 7,
+        isHeart: i % 2 === 0,
+        color: theme.fireworkColors[i % theme.fireworkColors.length],
+        alpha: 1,
+      });
+    }
+  }
+
   hitTestWord(px, py) {
     if (this.stage !== 'cosmos') return null;
     let best = null;
@@ -900,6 +932,17 @@ class StarryEngine {
         const fw = this.heartFireworks[i];
         fw.age += rawDt;
         if (fw.age >= fw.duration) this.heartFireworks.splice(i, 1);
+      }
+
+      // Heart tap sparkle burst
+      for (let i = this.heartTapSparks.length - 1; i >= 0; i--) {
+        const sp = this.heartTapSparks[i];
+        sp.x += sp.vx * rawDt;
+        sp.y += sp.vy * rawDt;
+        sp.vx *= 0.95;
+        sp.vy *= 0.95;
+        sp.alpha -= rawDt * 1.15;
+        if (sp.alpha <= 0) this.heartTapSparks.splice(i, 1);
       }
     }
   }
@@ -1213,8 +1256,12 @@ class StarryEngine {
       }
     }
 
-    // 7. Heart Fireworks (matching f_036 & b3_pinch_to_firework!)
+    // 7. Heart Fireworks & Tap Heart Sparkle Burst
     this.renderHeartFireworks(ctx);
+    for (const sp of this.heartTapSparks) {
+      if (sp.isHeart) this.drawMiniHeart(ctx, sp.x, sp.y, sp.size, sp.color, sp.alpha);
+      else Backgrounds.drawFourPointStar(ctx, sp.x, sp.y, sp.size * 0.85, sp.color, sp.alpha);
+    }
 
     // 8. Caught Blessing Showcase Card (matching f_033!)
     if (this.caughtAlpha > 0.01 && this.caughtText) {
@@ -1342,28 +1389,29 @@ class StarryEngine {
     const camDist = isMobile ? 800 : 720;
     const beat = 1 + Math.sin(this.globalTime * 2.4) * 0.032;
 
-    // 1. Soft cosmic backlight glow & faint glass aura sphere around the heart (matching f_042!)
-    const centerP = this.project3D(0, 0, 0, fov, camDist);
+    // 1. Soft cosmic backlight glow & faint glass aura sphere around the heart (matching reference!)
+    const centerP = this.project3D(0, 0, 0, fov, camDist, 0);
     if (centerP) {
       const auraR = 235 * centerP.scale * beat;
-      const ag = ctx.createRadialGradient(centerP.sx, centerP.sy, auraR * 0.1, centerP.sx, centerP.sy, auraR * 1.4);
+      this.heartCenterScreen = { sx: centerP.sx, sy: centerP.sy, radius: auraR * 0.86 };
+      const ag = ctx.createRadialGradient(centerP.sx, centerP.sy, auraR * 0.1, centerP.sx, centerP.sy, auraR * 1.45);
       ag.addColorStop(0, theme.accentSoft);
-      ag.addColorStop(0.55, 'rgba(180, 96, 212, 0.08)');
+      ag.addColorStop(0.55, 'rgba(180, 96, 212, 0.09)');
       ag.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = ag;
       ctx.beginPath();
-      ctx.arc(centerP.sx, centerP.sy, auraR * 1.4, 0, Math.PI * 2);
+      ctx.arc(centerP.sx, centerP.sy, auraR * 1.45, 0, Math.PI * 2);
       ctx.fill();
 
-      // Subtle glowing halo circle rim (just like f_042!)
+      // Subtle glowing halo circle rim
       ctx.strokeStyle = theme.accentBorder.replace('0.65', '0.16').replace('0.68', '0.16');
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.arc(centerP.sx, centerP.sy, auraR * 1.12, 0, Math.PI * 2);
+      ctx.arc(centerP.sx, centerP.sy, auraR * 1.14, 0, Math.PI * 2);
       ctx.stroke();
     }
 
-    // 2. Render 3 tilted orbital starlight rings + orbiting comets
+    // 2. Render 3 tilted orbital starlight rings (delicate hairline arc + glittering dust + orbiting comets)
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     for (let rIdx = 0; rIdx < this.orbitRings.length; rIdx++) {
@@ -1373,6 +1421,28 @@ class StarryEngine {
       const stxTiltX = Math.sin(ring.tiltX);
       const ctxTiltZ = Math.cos(ring.tiltZ);
       const stxTiltZ = Math.sin(ring.tiltZ);
+
+      // Subtle continuous luminous orbital thread matching the reference image
+      ctx.beginPath();
+      let started = false;
+      const segs = 72;
+      for (let s = 0; s <= segs; s++) {
+        const a = (s / segs) * Math.PI * 2;
+        const rx = Math.cos(a) * ring.rx;
+        const rz = Math.sin(a) * ring.rz;
+        const y1 = -rz * stxTiltX;
+        const z1 = rz * ctxTiltX;
+        const x2 = rx * ctxTiltZ - y1 * stxTiltZ;
+        const y2 = rx * stxTiltZ + y1 * ctxTiltZ;
+        const p = this.project3D(x2, y2, z1, fov, camDist);
+        if (!p) { started = false; continue; }
+        if (!started) { ctx.moveTo(p.sx, p.sy); started = true; }
+        else ctx.lineTo(p.sx, p.sy);
+      }
+      ctx.strokeStyle = theme.ringColor;
+      ctx.globalAlpha = 0.24;
+      ctx.lineWidth = 1.05;
+      ctx.stroke();
 
       for (const pt of ring.pts) {
         const a = pt.angle + rotOff;

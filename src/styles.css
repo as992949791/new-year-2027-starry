@@ -1091,8 +1091,55 @@ html, body {
   margin-top: 2px;
 }
 
+/* Subtle tap-the-heart hint pill beneath the central 3D particle heart */
+#heartHintPill {
+  position: fixed;
+  left: 50%;
+  top: 70%;
+  transform: translate(-50%, 6px);
+  z-index: 25;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 18px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 214, 236, 0.36);
+  background: rgba(20, 12, 34, 0.56);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: rgba(255, 240, 248, 0.94);
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3), 0 0 18px var(--accent-soft);
+  transition: opacity 0.45s ease, transform 0.45s ease;
+}
+
+#heartHintPill.visible {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translate(-50%, 0);
+  animation: hintBreath 3.2s ease-in-out infinite;
+}
+
+@keyframes hintBreath {
+  0%, 100% { box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3), 0 0 14px var(--accent-soft); }
+  50% { box-shadow: 0 4px 22px rgba(0, 0, 0, 0.34), 0 0 26px var(--accent-border); }
+}
+
+@media (max-width: 767px) {
+  #heartHintPill {
+    top: 66.5%;
+    font-size: 12.5px;
+    padding: 7px 16px;
+  }
+}
+
 /* =========================================================
-   LETTER MODAL ("信笺", 1:1 Match to f_057 / f_058)
+   LETTER MODAL ("信笺", Warm Multi-Stanza Letter for 蓓蓓)
    ========================================================= */
 .modal-backdrop {
   position: fixed;
@@ -1117,16 +1164,19 @@ html, body {
 
 .letter-card-outer {
   position: relative;
-  width: min(90vw, 430px);
+  width: min(91vw, 448px);
+  max-height: 86dvh;
   padding: 10px;
   border-radius: 24px;
-  background: rgba(26, 16, 36, 0.88);
-  border: 1px solid rgba(255, 224, 240, 0.22);
+  background: rgba(26, 16, 36, 0.9);
+  border: 1px solid rgba(255, 224, 240, 0.24);
   box-shadow:
-    0 0 60px rgba(245, 152, 196, 0.22),
-    0 24px 60px rgba(0, 0, 0, 0.62);
+    0 0 60px rgba(245, 152, 196, 0.26),
+    0 24px 60px rgba(0, 0, 0, 0.65);
   transform: scale(0.94);
   transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  display: flex;
+  flex-direction: column;
 }
 
 .modal-backdrop.open .letter-card-outer {
@@ -1135,17 +1185,21 @@ html, body {
 
 .letter-card-inner {
   border-radius: 17px;
-  border: 1px solid rgba(255, 224, 240, 0.16);
-  padding: clamp(24px, 6vw, 36px) clamp(20px, 5vw, 32px) clamp(20px, 5vw, 28px);
+  border: 1px solid rgba(255, 224, 240, 0.17);
+  padding: clamp(22px, 5vw, 32px) clamp(18px, 5vw, 30px) clamp(18px, 4vw, 24px);
   text-align: center;
-  background: radial-gradient(circle at 50% 25%, rgba(245, 152, 196, 0.12) 0%, rgba(18, 11, 28, 0.55) 75%);
+  background: radial-gradient(circle at 50% 22%, rgba(245, 152, 196, 0.14) 0%, rgba(18, 11, 28, 0.62) 75%);
+  display: flex;
+  flex-direction: column;
+  max-height: calc(86dvh - 22px);
 }
 
 .letter-tag {
   font-size: 11px;
   letter-spacing: 0.24em;
   color: rgba(245, 214, 232, 0.72);
-  margin-bottom: 12px;
+  margin-bottom: 10px;
+  flex-shrink: 0;
 }
 
 .letter-to {
@@ -1154,36 +1208,46 @@ html, body {
   font-size: clamp(22px, 6vw, 28px);
   font-weight: 600;
   color: #fff8fc;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.08em;
+  flex-shrink: 0;
 }
 
 .letter-divider {
-  width: 64px;
+  width: 68px;
   height: 1px;
-  margin: 16px auto 24px;
-  background: linear-gradient(90deg, transparent, rgba(255, 220, 238, 0.65), transparent);
+  margin: 14px auto 18px;
+  background: linear-gradient(90deg, transparent, rgba(255, 220, 238, 0.68), transparent);
+  flex-shrink: 0;
 }
 
 .letter-body {
-  min-height: 132px;
+  flex: 1 1 auto;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 13px;
-  margin-bottom: 26px;
+  gap: 7px;
+  padding: 2px 4px 10px;
+  margin-bottom: 16px;
+}
+
+.letter-stanza-gap {
+  height: 10px;
+  flex-shrink: 0;
 }
 
 .letter-line {
   font-family: "Songti SC", "STSong", "Noto Serif SC", Georgia, serif;
-  font-size: clamp(15px, 4.2vw, 17px);
-  line-height: 1.65;
-  color: rgba(255, 244, 250, 0.94);
-  letter-spacing: 0.05em;
+  font-size: clamp(14.5px, 3.9vw, 16.5px);
+  line-height: 1.72;
+  color: rgba(255, 245, 250, 0.94);
+  letter-spacing: 0.04em;
   opacity: 0;
-  filter: blur(6px);
-  transform: translateY(6px);
-  transition: opacity 0.75s ease, filter 0.75s ease, transform 0.75s ease;
+  filter: blur(5px);
+  transform: translateY(5px);
+  transition: opacity 0.65s ease, filter 0.65s ease, transform 0.65s ease;
 }
 
 .letter-line.revealed {
@@ -1193,33 +1257,36 @@ html, body {
 }
 
 .letter-emblem {
-  width: 44px;
-  height: 44px;
-  margin: 0 auto 14px;
+  width: 42px;
+  height: 42px;
+  margin: 0 auto 10px;
   border-radius: 50%;
   border: 1.2px solid var(--accent-border);
-  background: rgba(245, 152, 196, 0.12);
+  background: rgba(245, 152, 196, 0.14);
   box-shadow: 0 0 20px var(--accent-soft);
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #ffe8f4;
+  color: #ffcbe3;
   font-size: 16px;
   cursor: pointer;
+  flex-shrink: 0;
 }
 
 .letter-sign {
   font-family: "Songti SC", "STSong", "Noto Serif SC", Georgia, serif;
-  font-size: 13px;
-  color: rgba(245, 220, 236, 0.78);
-  letter-spacing: 0.12em;
-  margin-bottom: 14px;
+  font-size: 13.5px;
+  color: rgba(245, 224, 238, 0.84);
+  letter-spacing: 0.1em;
+  margin-bottom: 10px;
+  flex-shrink: 0;
 }
 
 .letter-hint {
   font-size: 11px;
-  color: rgba(235, 214, 228, 0.45);
+  color: rgba(235, 214, 228, 0.48);
   letter-spacing: 0.08em;
+  flex-shrink: 0;
 }
 
 /* =========================================================
