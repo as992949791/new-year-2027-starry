@@ -1100,30 +1100,30 @@ html, body {
   margin-top: 2px;
 }
 
-/* Subtle tap-the-heart hint pill beneath the central 3D particle heart */
+/* Subtle tap-the-heart hint pill positioned cleanly below the central 3D particle heart */
 #heartHintPill {
   position: fixed;
   left: 50%;
-  top: 70%;
+  top: 72.5%;
   transform: translate(-50%, 6px);
   z-index: 25;
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 8px 18px;
+  padding: 7px 18px;
   border-radius: 999px;
-  border: 1px solid rgba(255, 214, 236, 0.36);
-  background: rgba(20, 12, 34, 0.56);
+  border: 1px solid rgba(255, 214, 236, 0.30);
+  background: rgba(20, 12, 34, 0.52);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  color: rgba(255, 240, 248, 0.94);
+  color: rgba(255, 240, 248, 0.90);
   font-size: 13px;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.14em;
   white-space: nowrap;
   cursor: pointer;
   opacity: 0;
   pointer-events: none;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3), 0 0 18px var(--accent-soft);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28), 0 0 12px rgba(245, 152, 196, 0.16);
   transition: opacity 0.45s ease, transform 0.45s ease;
 }
 
@@ -1131,19 +1131,19 @@ html, body {
   opacity: 1;
   pointer-events: auto;
   transform: translate(-50%, 0);
-  animation: hintBreath 3.2s ease-in-out infinite;
+  animation: hintBreath 3.6s ease-in-out infinite;
 }
 
 @keyframes hintBreath {
-  0%, 100% { box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3), 0 0 14px var(--accent-soft); }
-  50% { box-shadow: 0 4px 22px rgba(0, 0, 0, 0.34), 0 0 26px var(--accent-border); }
+  0%, 100% { box-shadow: 0 4px 16px rgba(0, 0, 0, 0.26), 0 0 10px rgba(245, 152, 196, 0.14); }
+  50% { box-shadow: 0 4px 18px rgba(0, 0, 0, 0.30), 0 0 18px rgba(245, 152, 196, 0.28); }
 }
 
 @media (max-width: 767px) {
   #heartHintPill {
-    top: 66.5%;
+    top: 70%;
     font-size: 12.5px;
-    padding: 7px 16px;
+    padding: 6px 16px;
   }
 }
 
@@ -1237,22 +1237,39 @@ html, body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 7px;
-  padding: 2px 4px 10px;
+  gap: 6px;
+  padding: 2px 6px 12px;
   margin-bottom: 16px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 214, 236, 0.24) transparent;
+}
+
+.letter-body::-webkit-scrollbar {
+  width: 3px;
+}
+
+.letter-body::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.letter-body::-webkit-scrollbar-thumb {
+  background: rgba(255, 214, 236, 0.24);
+  border-radius: 999px;
 }
 
 .letter-stanza-gap {
-  height: 10px;
+  height: 12px;
   flex-shrink: 0;
 }
 
 .letter-line {
   font-family: "Songti SC", "STSong", "Noto Serif SC", Georgia, serif;
-  font-size: clamp(14.5px, 3.9vw, 16.5px);
-  line-height: 1.72;
+  font-size: clamp(14px, 3.65vw, 15.5px);
+  line-height: 1.85;
   color: rgba(255, 245, 250, 0.94);
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
+  text-wrap: balance;
+  max-width: 100%;
   opacity: 0;
   filter: blur(5px);
   transform: translateY(5px);
@@ -1732,10 +1749,10 @@ html, body {
     </div>
   </section>
 
-  <!-- TAP-HEART HINT PILL (Opens Letter for 蓓蓓) -->
-  <button id="heartHintPill" type="button" aria-label="轻触爱心拆开给蓓蓓的信">
+  <!-- TAP-HEART HINT PILL -->
+  <button id="heartHintPill" type="button" aria-label="轻触爱心">
     <span>✦</span>
-    <span id="heartHintText">轻触爱心 · 拆开给蓓蓓的信</span>
+    <span id="heartHintText">轻触爱心</span>
     <span>✦</span>
   </button>
 
@@ -2059,7 +2076,7 @@ const THEMES = {
     accentSoft: 'rgba(245, 152, 196, 0.22)',
     accentBorder: 'rgba(245, 152, 196, 0.65)',
     wordColors: ['#ffc6e3', '#ffe2b0', '#f7a3cf', '#e8c4ff', '#fff0f7', '#ffb5d8'],
-    heartColors: ['#ff88c2', '#ffc2e2', '#e49cff', '#ffe0f2', '#ffffff'],
+    heartColors: ['#e072b4', '#f29ccc', '#c97ee8', '#f7b8dd', '#f5dff0'],
     ringColor: '#f5b8dc',
     fireworkColors: ['#fff5d6', '#ffd29d', '#ffb5d8', '#ffffff', '#f7a1ff'],
     nebulaTint: [158, 72, 188],
@@ -2081,7 +2098,7 @@ const THEMES = {
     accentSoft: 'rgba(242, 200, 126, 0.22)',
     accentBorder: 'rgba(242, 200, 126, 0.68)',
     wordColors: ['#ffe4ad', '#ffd28a', '#fff4d6', '#ffb899', '#f7d9a6', '#ffeaad'],
-    heartColors: ['#ffd480', '#ffebb8', '#ffb36b', '#fff5dc', '#ffffff'],
+    heartColors: ['#e6b868', '#f2d59a', '#e89d5d', '#f5e4be', '#fff0d4'],
     ringColor: '#ffe0a3',
     fireworkColors: ['#fff8dc', '#ffd884', '#ffb56b', '#ffffff', '#ffe5a8'],
     nebulaTint: [168, 112, 62],
@@ -2103,7 +2120,7 @@ const THEMES = {
     accentSoft: 'rgba(140, 214, 248, 0.22)',
     accentBorder: 'rgba(140, 214, 248, 0.68)',
     wordColors: ['#bceaff', '#e0f6ff', '#9cd8ff', '#d2ccff', '#fff0c8', '#a3e4ff'],
-    heartColors: ['#7cd4ff', '#c2ecff', '#9ab8ff', '#e8f9ff', '#ffffff'],
+    heartColors: ['#68bfe8', '#a6dcf7', '#86a6eb', '#cceeff', '#e6f7ff'],
     ringColor: '#aee6ff',
     fireworkColors: ['#eaf9ff', '#96dfff', '#c4d4ff', '#ffffff', '#ffe9b8'],
     nebulaTint: [54, 126, 206],
@@ -2125,7 +2142,7 @@ const THEMES = {
     accentSoft: 'rgba(196, 150, 255, 0.22)',
     accentBorder: 'rgba(196, 150, 255, 0.68)',
     wordColors: ['#dfc2ff', '#f5c6ff', '#c4a8ff', '#ffe2b8', '#efe0ff', '#d4a6ff'],
-    heartColors: ['#c28aff', '#e3c2ff', '#f09cff', '#f4e6ff', '#ffffff'],
+    heartColors: ['#af78eb', '#d2aef7', '#df88eb', '#e8d0fa', '#f3e6ff'],
     ringColor: '#d9b5ff',
     fireworkColors: ['#f8ecff', '#d7a6ff', '#ffb8e8', '#ffffff', '#ffe4b0'],
     nebulaTint: [122, 68, 212],
@@ -2204,24 +2221,36 @@ const FESTIVAL_PRESETS = {
     envelopeTitle: '是否要收下这份新年礼物？',
     letterTag: 'NEW YEAR LETTER',
     letterLines: [
-      '亲爱的蓓蓓：',
+      '写给我的女孩，蓓蓓：',
       '',
-      '2026 的最后一页要翻过去啦，',
-      '回头看这一年，最让我觉得踏实和幸运的事，',
-      '就是身边的那个人一直都是你。',
+      '2026 快要翻篇了，',
+      '今年走过很多路，',
+      '也遇到过很多疲惫的时刻，',
+      '但只要回头看见你在，',
+      '心里就一下子有了底气。',
       '',
-      '谢谢你陪我走过那么多平凡又闪闪发光的日子，',
-      '不管外面多吵多忙，',
-      '只要想到你，心里就一下子软下来、暖起来。',
+      '我好像不太擅长说漂亮话，',
+      '可这一年里每一次开心、',
+      '每一个想分享的瞬间，',
+      '我第一个想到的，始终是你。',
       '',
-      '新的一年，不求事事完美，',
-      '只希望你每天都能吃饱睡好、少熬夜、少操心，',
-      '难过的时候有人抱，开心的时候有人一起笑。',
+      '谢谢你那么温柔地接住我，',
+      '陪我把平淡无奇的日子，',
+      '过成了值得回味的时光。',
       '',
-      '2027，你好呀。',
-      '愿你眼里永远有星河，心里永远有热爱，',
-      '往后的春夏秋冬、每一场烟火和日落，',
-      '我都想牵着你的手，慢慢一起走。'
+      '新的一年，',
+      '不用急着变得多厉害，',
+      '累了就往我怀里躲一躲，',
+      '委屈了就第一时间告诉我。',
+      '你只管做你自己，',
+      '剩下的，有我陪你一起扛。',
+      '',
+      '2027，你好。',
+      '烟火会落，时间会走，',
+      '但我对你的偏爱不会过期。',
+      '往后每一个跨年，',
+      '我都想牵着你的手，',
+      '岁岁年年，一直是你。'
     ],
     phrases: [
       '2027你好', '蓓蓓新年快乐', '新年快乐呀', '跨年快乐', '新岁启封', '万象更新',
@@ -3740,11 +3769,11 @@ class StarryEngine {
         x: hx * scale * fill + jitter,
         y: hy * scale * fill + jitter,
         z: zSpread,
-        size: isRim ? (0.85 + Math.random() * 2.05) : (0.6 + Math.random() * 1.15),
-        bright: isRim ? (0.62 + Math.random() * 0.38) : (0.20 + Math.random() * 0.32),
+        size: isRim ? (0.55 + Math.random() * 1.15) : (0.45 + Math.random() * 0.78),
+        bright: isRim ? (0.28 + Math.random() * 0.30) : (0.10 + Math.random() * 0.18),
         colorIdx: Math.floor(Math.random() * 5),
         phase: Math.random() * Math.PI * 2,
-        twinkle: 1.6 + Math.random() * 3.8,
+        twinkle: 1.4 + Math.random() * 3.0,
       });
     }
   }
@@ -3761,10 +3790,10 @@ class StarryEngine {
       for (let i = 0; i < ptsPerRing; i++) {
         ring.pts.push({
           angle: (i / ptsPerRing) * Math.PI * 2 + (Math.random() - 0.5) * 0.05,
-          rJitter: (Math.random() - 0.5) * 8,
-          yJitter: (Math.random() - 0.5) * 6,
-          size: 0.75 + Math.random() * 1.45,
-          alpha: 0.48 + Math.random() * 0.5,
+          rJitter: (Math.random() - 0.5) * 7,
+          yJitter: (Math.random() - 0.5) * 5,
+          size: 0.55 + Math.random() * 0.95,
+          alpha: 0.28 + Math.random() * 0.36,
         });
       }
     });
@@ -4789,20 +4818,20 @@ class StarryEngine {
       }
       ctx.restore();
     } else if (atmo === 'meteor') {
-      // Warm glowing fireflies
+      // Warm glowing fireflies (soft, gentle luminance)
       const n = Math.min(this.fireflies.length, Math.floor(this.fireflies.length * boost));
       for (let i = 0; i < n; i++) {
         const ff = this.fireflies[i];
-        const pulse = 0.45 + 0.55 * Math.sin(this.globalTime * 2.1 + ff.phase);
+        const pulse = 0.4 + 0.6 * Math.sin(this.globalTime * 2.1 + ff.phase);
         const x = ff.x * this.w;
         const y = ff.y * this.h;
-        const g = ctx.createRadialGradient(x, y, 0, x, y, ff.r * 3.4);
-        g.addColorStop(0, `rgba(255, 240, 195, ${0.85 * pulse})`);
-        g.addColorStop(0.4, `rgba(255, 192, 128, ${0.28 * pulse})`);
-        g.addColorStop(1, 'rgba(255, 192, 128, 0)');
+        const g = ctx.createRadialGradient(x, y, 0, x, y, ff.r * 2.3);
+        g.addColorStop(0, `rgba(255, 236, 195, ${0.46 * pulse})`);
+        g.addColorStop(0.45, `rgba(255, 190, 130, ${0.15 * pulse})`);
+        g.addColorStop(1, 'rgba(255, 190, 130, 0)');
         ctx.fillStyle = g;
         ctx.beginPath();
-        ctx.arc(x, y, ff.r * 3.4, 0, Math.PI * 2);
+        ctx.arc(x, y, ff.r * 2.3, 0, Math.PI * 2);
         ctx.fill();
       }
       // Diagonal shooting stars / meteors
@@ -4841,23 +4870,23 @@ class StarryEngine {
     const camDist = isMobile ? 800 : 720;
     const beat = 1 + Math.sin(this.globalTime * 2.4) * 0.032;
 
-    // 1. Soft cosmic backlight glow & faint glass aura sphere around the heart (matching reference!)
+    // 1. Soft cosmic backlight glow & faint glass aura sphere around the heart (subtle, never blown out!)
     const centerP = this.project3D(0, 0, 0, fov, camDist, 0);
     if (centerP) {
       const auraR = 235 * centerP.scale * beat;
       this.heartCenterScreen = { sx: centerP.sx, sy: centerP.sy, radius: auraR * 0.86 };
-      const ag = ctx.createRadialGradient(centerP.sx, centerP.sy, auraR * 0.1, centerP.sx, centerP.sy, auraR * 1.45);
-      ag.addColorStop(0, theme.accentSoft);
-      ag.addColorStop(0.55, 'rgba(180, 96, 212, 0.09)');
+      const ag = ctx.createRadialGradient(centerP.sx, centerP.sy, auraR * 0.1, centerP.sx, centerP.sy, auraR * 1.32);
+      ag.addColorStop(0, theme.accentSoft.replace('0.22', '0.12'));
+      ag.addColorStop(0.55, 'rgba(180, 96, 212, 0.05)');
       ag.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = ag;
       ctx.beginPath();
-      ctx.arc(centerP.sx, centerP.sy, auraR * 1.45, 0, Math.PI * 2);
+      ctx.arc(centerP.sx, centerP.sy, auraR * 1.32, 0, Math.PI * 2);
       ctx.fill();
 
       // Subtle glowing halo circle rim
-      ctx.strokeStyle = theme.accentBorder.replace('0.65', '0.16').replace('0.68', '0.16');
-      ctx.lineWidth = 1;
+      ctx.strokeStyle = theme.accentBorder.replace('0.65', '0.13').replace('0.68', '0.13');
+      ctx.lineWidth = 0.9;
       ctx.beginPath();
       ctx.arc(centerP.sx, centerP.sy, auraR * 1.14, 0, Math.PI * 2);
       ctx.stroke();
@@ -4892,8 +4921,8 @@ class StarryEngine {
         else ctx.lineTo(p.sx, p.sy);
       }
       ctx.strokeStyle = theme.ringColor;
-      ctx.globalAlpha = 0.24;
-      ctx.lineWidth = 1.05;
+      ctx.globalAlpha = 0.17;
+      ctx.lineWidth = 0.9;
       ctx.stroke();
 
       for (const pt of ring.pts) {
@@ -4909,15 +4938,15 @@ class StarryEngine {
 
         const proj = this.project3D(x2, y2, z1, fov, camDist);
         if (!proj) continue;
-        const sz = Math.max(0.6, pt.size * proj.scale * 1.15);
+        const sz = Math.max(0.55, pt.size * proj.scale * 0.95);
         ctx.fillStyle = theme.ringColor;
-        ctx.globalAlpha = pt.alpha * Math.min(1, proj.scale * 1.05);
+        ctx.globalAlpha = pt.alpha * Math.min(0.85, proj.scale * 0.9);
         ctx.beginPath();
         ctx.arc(proj.sx, proj.sy, sz, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      // Orbiting bright comet head along ring 0 & 1 (exact match to f_042!)
+      // Orbiting comet glint along ring 0 & 1 (delicate, restrained glow)
       if (rIdx < 2) {
         const ca = this.globalTime * (rIdx === 0 ? 0.85 : -0.65) + rIdx * 2.1;
         let rx = Math.cos(ca) * ring.rx;
@@ -4928,12 +4957,12 @@ class StarryEngine {
         const y2 = rx * stxTiltZ + y1 * ctxTiltZ;
         const pHead = this.project3D(x2, y2, z1, fov, camDist);
         if (pHead) {
-          Backgrounds.drawFourPointStar(ctx, pHead.sx, pHead.sy, 6.2 * pHead.scale, '#fff6dc', 0.95);
+          Backgrounds.drawFourPointStar(ctx, pHead.sx, pHead.sy, 4.4 * pHead.scale, '#fff6dc', 0.72);
         }
       }
     }
 
-    // 3. Render 3D volumetric sparkling particle heart (gently sways ±28° so silhouette stays majestically heart-shaped like reference f_040-f_049!)
+    // 3. Render 3D volumetric sparkling particle heart (soft jewel-like shimmer, never overexposed white!)
     const heartYaw = Math.sin(this.yaw) * 0.46;
     const boost = this.config.particleBoost || 1;
     const pCount = Math.min(this.heartParticles3D.length, Math.floor(this.heartParticles3D.length * boost));
@@ -4941,9 +4970,9 @@ class StarryEngine {
       const p = this.heartParticles3D[i];
       const proj = this.project3D(p.x * beat, p.y * beat, p.z * beat, fov, camDist, heartYaw);
       if (!proj) continue;
-      const tw = 0.6 + 0.4 * Math.sin(this.globalTime * p.twinkle + p.phase);
-      const sz = Math.max(0.7, p.size * proj.scale * 1.25);
-      ctx.globalAlpha = Math.min(1, p.bright * tw * (0.65 + proj.scale * 0.45));
+      const tw = 0.65 + 0.35 * Math.sin(this.globalTime * p.twinkle + p.phase);
+      const sz = Math.max(0.55, p.size * proj.scale * 1.0);
+      ctx.globalAlpha = Math.min(0.62, p.bright * tw * (0.58 + proj.scale * 0.35));
       ctx.fillStyle = theme.heartColors[p.colorIdx];
       ctx.beginPath();
       ctx.arc(proj.sx, proj.sy, sz, 0, Math.PI * 2);
@@ -5019,9 +5048,9 @@ class StarryEngine {
       const col = theme.wordColors[item.wd.colorIdx % theme.wordColors.length];
       ctx.globalAlpha = item.alpha;
       ctx.font = `500 ${item.fs.toFixed(1)}px "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif`;
-      if (item.alpha > 0.55) {
+      if (item.alpha > 0.58) {
         ctx.shadowColor = col;
-        ctx.shadowBlur = item.fs * 0.45;
+        ctx.shadowBlur = item.fs * 0.24;
       } else {
         ctx.shadowBlur = 0;
       }
@@ -5316,7 +5345,7 @@ class StarryEngine {
   function syncIntroTexts() {
     els.introToText.textContent = `To: ${config.to}`;
     els.introPrompt.textContent = config.envelopeTitle;
-    els.heartHintText.textContent = `轻触爱心 · 拆开给${config.to}的信`;
+    els.heartHintText.textContent = '轻触爱心';
   }
 
   function closeAllPopovers() {

@@ -163,7 +163,7 @@
   function syncIntroTexts() {
     els.introToText.textContent = `To: ${config.to}`;
     els.introPrompt.textContent = config.envelopeTitle;
-    els.heartHintText.textContent = `轻触爱心 · 拆开给${config.to}的信`;
+    els.heartHintText.textContent = '轻触爱心';
   }
 
   function closeAllPopovers() {

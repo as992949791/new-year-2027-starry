@@ -288,11 +288,11 @@ class StarryEngine {
         x: hx * scale * fill + jitter,
         y: hy * scale * fill + jitter,
         z: zSpread,
-        size: isRim ? (0.85 + Math.random() * 2.05) : (0.6 + Math.random() * 1.15),
-        bright: isRim ? (0.62 + Math.random() * 0.38) : (0.20 + Math.random() * 0.32),
+        size: isRim ? (0.55 + Math.random() * 1.15) : (0.45 + Math.random() * 0.78),
+        bright: isRim ? (0.28 + Math.random() * 0.30) : (0.10 + Math.random() * 0.18),
         colorIdx: Math.floor(Math.random() * 5),
         phase: Math.random() * Math.PI * 2,
-        twinkle: 1.6 + Math.random() * 3.8,
+        twinkle: 1.4 + Math.random() * 3.0,
       });
     }
   }
@@ -309,10 +309,10 @@ class StarryEngine {
       for (let i = 0; i < ptsPerRing; i++) {
         ring.pts.push({
           angle: (i / ptsPerRing) * Math.PI * 2 + (Math.random() - 0.5) * 0.05,
-          rJitter: (Math.random() - 0.5) * 8,
-          yJitter: (Math.random() - 0.5) * 6,
-          size: 0.75 + Math.random() * 1.45,
-          alpha: 0.48 + Math.random() * 0.5,
+          rJitter: (Math.random() - 0.5) * 7,
+          yJitter: (Math.random() - 0.5) * 5,
+          size: 0.55 + Math.random() * 0.95,
+          alpha: 0.28 + Math.random() * 0.36,
         });
       }
     });
@@ -1337,20 +1337,20 @@ class StarryEngine {
       }
       ctx.restore();
     } else if (atmo === 'meteor') {
-      // Warm glowing fireflies
+      // Warm glowing fireflies (soft, gentle luminance)
       const n = Math.min(this.fireflies.length, Math.floor(this.fireflies.length * boost));
       for (let i = 0; i < n; i++) {
         const ff = this.fireflies[i];
-        const pulse = 0.45 + 0.55 * Math.sin(this.globalTime * 2.1 + ff.phase);
+        const pulse = 0.4 + 0.6 * Math.sin(this.globalTime * 2.1 + ff.phase);
         const x = ff.x * this.w;
         const y = ff.y * this.h;
-        const g = ctx.createRadialGradient(x, y, 0, x, y, ff.r * 3.4);
-        g.addColorStop(0, `rgba(255, 240, 195, ${0.85 * pulse})`);
-        g.addColorStop(0.4, `rgba(255, 192, 128, ${0.28 * pulse})`);
-        g.addColorStop(1, 'rgba(255, 192, 128, 0)');
+        const g = ctx.createRadialGradient(x, y, 0, x, y, ff.r * 2.3);
+        g.addColorStop(0, `rgba(255, 236, 195, ${0.46 * pulse})`);
+        g.addColorStop(0.45, `rgba(255, 190, 130, ${0.15 * pulse})`);
+        g.addColorStop(1, 'rgba(255, 190, 130, 0)');
         ctx.fillStyle = g;
         ctx.beginPath();
-        ctx.arc(x, y, ff.r * 3.4, 0, Math.PI * 2);
+        ctx.arc(x, y, ff.r * 2.3, 0, Math.PI * 2);
         ctx.fill();
       }
       // Diagonal shooting stars / meteors
@@ -1389,23 +1389,23 @@ class StarryEngine {
     const camDist = isMobile ? 800 : 720;
     const beat = 1 + Math.sin(this.globalTime * 2.4) * 0.032;
 
-    // 1. Soft cosmic backlight glow & faint glass aura sphere around the heart (matching reference!)
+    // 1. Soft cosmic backlight glow & faint glass aura sphere around the heart (subtle, never blown out!)
     const centerP = this.project3D(0, 0, 0, fov, camDist, 0);
     if (centerP) {
       const auraR = 235 * centerP.scale * beat;
       this.heartCenterScreen = { sx: centerP.sx, sy: centerP.sy, radius: auraR * 0.86 };
-      const ag = ctx.createRadialGradient(centerP.sx, centerP.sy, auraR * 0.1, centerP.sx, centerP.sy, auraR * 1.45);
-      ag.addColorStop(0, theme.accentSoft);
-      ag.addColorStop(0.55, 'rgba(180, 96, 212, 0.09)');
+      const ag = ctx.createRadialGradient(centerP.sx, centerP.sy, auraR * 0.1, centerP.sx, centerP.sy, auraR * 1.32);
+      ag.addColorStop(0, theme.accentSoft.replace('0.22', '0.12'));
+      ag.addColorStop(0.55, 'rgba(180, 96, 212, 0.05)');
       ag.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = ag;
       ctx.beginPath();
-      ctx.arc(centerP.sx, centerP.sy, auraR * 1.45, 0, Math.PI * 2);
+      ctx.arc(centerP.sx, centerP.sy, auraR * 1.32, 0, Math.PI * 2);
       ctx.fill();
 
       // Subtle glowing halo circle rim
-      ctx.strokeStyle = theme.accentBorder.replace('0.65', '0.16').replace('0.68', '0.16');
-      ctx.lineWidth = 1;
+      ctx.strokeStyle = theme.accentBorder.replace('0.65', '0.13').replace('0.68', '0.13');
+      ctx.lineWidth = 0.9;
       ctx.beginPath();
       ctx.arc(centerP.sx, centerP.sy, auraR * 1.14, 0, Math.PI * 2);
       ctx.stroke();
@@ -1440,8 +1440,8 @@ class StarryEngine {
         else ctx.lineTo(p.sx, p.sy);
       }
       ctx.strokeStyle = theme.ringColor;
-      ctx.globalAlpha = 0.24;
-      ctx.lineWidth = 1.05;
+      ctx.globalAlpha = 0.17;
+      ctx.lineWidth = 0.9;
       ctx.stroke();
 
       for (const pt of ring.pts) {
@@ -1457,15 +1457,15 @@ class StarryEngine {
 
         const proj = this.project3D(x2, y2, z1, fov, camDist);
         if (!proj) continue;
-        const sz = Math.max(0.6, pt.size * proj.scale * 1.15);
+        const sz = Math.max(0.55, pt.size * proj.scale * 0.95);
         ctx.fillStyle = theme.ringColor;
-        ctx.globalAlpha = pt.alpha * Math.min(1, proj.scale * 1.05);
+        ctx.globalAlpha = pt.alpha * Math.min(0.85, proj.scale * 0.9);
         ctx.beginPath();
         ctx.arc(proj.sx, proj.sy, sz, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      // Orbiting bright comet head along ring 0 & 1 (exact match to f_042!)
+      // Orbiting comet glint along ring 0 & 1 (delicate, restrained glow)
       if (rIdx < 2) {
         const ca = this.globalTime * (rIdx === 0 ? 0.85 : -0.65) + rIdx * 2.1;
         let rx = Math.cos(ca) * ring.rx;
@@ -1476,12 +1476,12 @@ class StarryEngine {
         const y2 = rx * stxTiltZ + y1 * ctxTiltZ;
         const pHead = this.project3D(x2, y2, z1, fov, camDist);
         if (pHead) {
-          Backgrounds.drawFourPointStar(ctx, pHead.sx, pHead.sy, 6.2 * pHead.scale, '#fff6dc', 0.95);
+          Backgrounds.drawFourPointStar(ctx, pHead.sx, pHead.sy, 4.4 * pHead.scale, '#fff6dc', 0.72);
         }
       }
     }
 
-    // 3. Render 3D volumetric sparkling particle heart (gently sways ±28° so silhouette stays majestically heart-shaped like reference f_040-f_049!)
+    // 3. Render 3D volumetric sparkling particle heart (soft jewel-like shimmer, never overexposed white!)
     const heartYaw = Math.sin(this.yaw) * 0.46;
     const boost = this.config.particleBoost || 1;
     const pCount = Math.min(this.heartParticles3D.length, Math.floor(this.heartParticles3D.length * boost));
@@ -1489,9 +1489,9 @@ class StarryEngine {
       const p = this.heartParticles3D[i];
       const proj = this.project3D(p.x * beat, p.y * beat, p.z * beat, fov, camDist, heartYaw);
       if (!proj) continue;
-      const tw = 0.6 + 0.4 * Math.sin(this.globalTime * p.twinkle + p.phase);
-      const sz = Math.max(0.7, p.size * proj.scale * 1.25);
-      ctx.globalAlpha = Math.min(1, p.bright * tw * (0.65 + proj.scale * 0.45));
+      const tw = 0.65 + 0.35 * Math.sin(this.globalTime * p.twinkle + p.phase);
+      const sz = Math.max(0.55, p.size * proj.scale * 1.0);
+      ctx.globalAlpha = Math.min(0.62, p.bright * tw * (0.58 + proj.scale * 0.35));
       ctx.fillStyle = theme.heartColors[p.colorIdx];
       ctx.beginPath();
       ctx.arc(proj.sx, proj.sy, sz, 0, Math.PI * 2);
@@ -1567,9 +1567,9 @@ class StarryEngine {
       const col = theme.wordColors[item.wd.colorIdx % theme.wordColors.length];
       ctx.globalAlpha = item.alpha;
       ctx.font = `500 ${item.fs.toFixed(1)}px "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif`;
-      if (item.alpha > 0.55) {
+      if (item.alpha > 0.58) {
         ctx.shadowColor = col;
-        ctx.shadowBlur = item.fs * 0.45;
+        ctx.shadowBlur = item.fs * 0.24;
       } else {
         ctx.shadowBlur = 0;
       }
