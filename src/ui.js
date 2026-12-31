@@ -587,7 +587,14 @@
 
   els.savePngBtn.addEventListener('click', () => {
     try {
-      const dataUrl = canvas.toDataURL('image/png');
+      const exp = document.createElement('canvas');
+      exp.width = canvas.width;
+      exp.height = canvas.height;
+      const ectx = exp.getContext('2d');
+      const bg = document.getElementById('bgCanvas');
+      if (bg && engine.stage !== 'drawing') ectx.drawImage(bg, 0, 0, exp.width, exp.height);
+      ectx.drawImage(canvas, 0, 0);
+      const dataUrl = exp.toDataURL('image/png');
       const a = document.createElement('a');
       a.href = dataUrl;
       a.download = `2027-starry-blessing-${Date.now()}.png`;

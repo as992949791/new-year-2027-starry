@@ -41,6 +41,17 @@ html, body {
   overscroll-behavior: none;
 }
 
+#bgCanvas {
+  position: fixed;
+  inset: -24px;
+  width: calc(100% + 48px);
+  height: calc(100% + 48px);
+  display: block;
+  pointer-events: none;
+  z-index: 0;
+  will-change: transform;
+}
+
 #stageCanvas {
   position: fixed;
   inset: 0;
@@ -1100,43 +1111,42 @@ html, body {
   margin-top: 2px;
 }
 
-/* Subtle tap-the-heart hint pill positioned cleanly below the central 3D particle heart */
+/* Subtle tap-the-heart hint pill (GPU-only opacity breathing, zero backdrop-filter jank!) */
 #heartHintPill {
   position: fixed;
   left: 50%;
   top: 72.5%;
-  transform: translate(-50%, 6px);
+  transform: translate3d(-50%, 6px, 0);
   z-index: 25;
   display: inline-flex;
   align-items: center;
   gap: 7px;
   padding: 7px 18px;
   border-radius: 999px;
-  border: 1px solid rgba(255, 214, 236, 0.30);
-  background: rgba(20, 12, 34, 0.52);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  color: rgba(255, 240, 248, 0.90);
+  border: 1px solid rgba(255, 214, 236, 0.34);
+  background: rgba(24, 14, 42, 0.76);
+  color: rgba(255, 240, 248, 0.92);
   font-size: 13px;
   letter-spacing: 0.14em;
   white-space: nowrap;
   cursor: pointer;
   opacity: 0;
   pointer-events: none;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28), 0 0 12px rgba(245, 152, 196, 0.16);
-  transition: opacity 0.45s ease, transform 0.45s ease;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.30);
+  will-change: opacity, transform;
+  transition: opacity 0.4s ease, transform 0.4s ease;
 }
 
 #heartHintPill.visible {
   opacity: 1;
   pointer-events: auto;
-  transform: translate(-50%, 0);
-  animation: hintBreath 3.6s ease-in-out infinite;
+  transform: translate3d(-50%, 0, 0);
+  animation: hintBreath 3.2s ease-in-out infinite;
 }
 
 @keyframes hintBreath {
-  0%, 100% { box-shadow: 0 4px 16px rgba(0, 0, 0, 0.26), 0 0 10px rgba(245, 152, 196, 0.14); }
-  50% { box-shadow: 0 4px 18px rgba(0, 0, 0, 0.30), 0 0 18px rgba(245, 152, 196, 0.28); }
+  0%, 100% { opacity: 0.76; }
+  50% { opacity: 1; }
 }
 
 @media (max-width: 767px) {
@@ -1667,6 +1677,7 @@ html, body {
 </style>
 </head>
 <body>
+  <canvas id="bgCanvas" aria-hidden="true"></canvas>
   <canvas id="stageCanvas" aria-label="2027 星河跨年祝福动画画布"></canvas>
 
   <!-- STAGE 1: INTRO ENVELOPE -->
@@ -3479,11 +3490,13 @@ const Backgrounds = (() => {
 })();
 
 
-/* High-Performance Sprite-Accelerated 60fps 3D Cosmic Blessing Engine */
+/* Ultra-Smooth 60fps Single-Atlas 3D Cosmic Blessing Engine (Zero-GC, Static GPU BG Layer) */
 class StarryEngine {
   constructor(canvas, config, callbacks) {
     this.canvas = canvas;
-    this.ctx = canvas.getContext('2d', { alpha: false });
+    this.ctx = canvas.getContext('2d', { alpha: true });
+    this.bgCanvas = document.getElementById('bgCanvas');
+    this.bgCtx = this.bgCanvas ? this.bgCanvas.getContext('2d', { alpha: false }) : null;
     this.config = config;
     this.cb = callbacks || {};
 
@@ -3496,20 +3509,19 @@ class StarryEngine {
     this.globalTime = 0;
     this.paused = false;
 
-    this.nebulaCanvas = null;
     this.drawBgCanvas = null;
     this.heartRibbonCanvas = null;
 
-    // Pre-baked GPU-friendly offscreen sprite caches (zero per-frame gradient/shadowBlur allocations!)
-    this.heartSprites = [];
-    this.ringSprite = null;
-    this.fireflySprite = null;
-    this.starFlareSprite = null;
-    this.miniHeartSprite = null;
-    this.wordSpriteCache = new Map();
+    // Single packed GPU sprite sheets (ONLY 2 textures total: 1 particle atlas + 1 word atlas!)
+    this.particleAtlas = null;
+    this.wordAtlas = null;
+    this.wordAtlasRects = new Map();
 
-    // FPS telemetry for QA verification
+    // Reusable buffers to prevent per-frame GC stalls
+    this._projectedPool = [];
     this._frameTimes = [];
+    this._lastBgShiftX = 999;
+    this._lastBgShiftY = 999;
 
     // Interactive camera / rotation
     this.yaw = 0;
@@ -3550,7 +3562,7 @@ class StarryEngine {
     this.heartRibbonStamps = [];
 
     this.resize();
-    this.buildSprites();
+    this.buildAtlases();
     this.initAllSystems();
     this._lastTs = performance.now();
     this._raf = requestAnimationFrame((ts) => this.loop(ts));
@@ -3574,113 +3586,132 @@ class StarryEngine {
     return custom.length > 0 ? [...custom, ...preset.phrases] : preset.phrases;
   }
 
-  /* ===========================================================
-     PRE-BAKED SPRITE ATLAS (Eliminates 95% of Canvas2D overhead!)
-     =========================================================== */
-
-  makeGlowDotSprite(color, size = 32, coreRatio = 0.24) {
-    const c = document.createElement('canvas');
-    c.width = size;
-    c.height = size;
-    const ctx = c.getContext('2d');
-    const half = size * 0.5;
-    // Soft jewel-like radial halo (no harsh white blowout)
-    const g = ctx.createRadialGradient(half, half, 0, half, half, half);
-    g.addColorStop(0, '#fff7fc');
-    g.addColorStop(coreRatio, color);
-    g.addColorStop(0.58, this.hexToRgba(color, 0.34));
-    g.addColorStop(1, this.hexToRgba(color, 0));
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, size, size);
-    return c;
-  }
-
   hexToRgba(hex, a) {
     if (!hex || hex[0] !== '#') return `rgba(255,180,220,${a})`;
     const h = hex.length === 4
       ? hex[1] + hex[1] + hex[2] + hex[2] + hex[3] + hex[3]
       : hex.slice(1);
     const n = parseInt(h, 16);
-    const r = (n >> 16) & 255;
-    const g = (n >> 8) & 255;
-    const b = n & 255;
-    return `rgba(${r},${g},${b},${a})`;
+    return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
   }
 
-  buildSprites() {
+  /* ===========================================================
+     PACKED SINGLE-TEXTURE ATLASES (2 GPU Textures Total = Silky 60fps!)
+     =========================================================== */
+
+  buildAtlases() {
     const theme = this.getTheme();
 
-    // 5 luminous rose/pink/lavender stardust sprites for 3D particle heart
-    this.heartSprites = theme.heartColors.map((col) => this.makeGlowDotSprite(col, 32, 0.26));
-    this.ringSprite = this.makeGlowDotSprite(theme.ringColor, 24, 0.22);
+    // 1. Single 320x64 Particle Sprite Sheet (slots of 32x32 or 64x64)
+    // Slots [0..4]: 5 heart glow dots (each 32x32 at x=i*32, y=0)
+    // Slot 5: ring dot (32x32 at x=160, y=0)
+    // Slot 6: star flare (64x64 at x=192, y=0)
+    // Slot 7: firefly glow (64x64 at x=256, y=0)
+    // Slot 8: mini heart (32x32 at x=0, y=32)
+    const pa = document.createElement('canvas');
+    pa.width = 320;
+    pa.height = 64;
+    const pctx = pa.getContext('2d');
 
-    // Warm gentle firefly sprite (pre-baked radial gradient!)
-    const ff = document.createElement('canvas');
-    ff.width = 48;
-    ff.height = 48;
-    const fctx = ff.getContext('2d');
-    const fg = fctx.createRadialGradient(24, 24, 0, 24, 24, 24);
-    fg.addColorStop(0, 'rgba(255, 242, 204, 0.62)');
-    fg.addColorStop(0.35, 'rgba(255, 198, 134, 0.22)');
-    fg.addColorStop(1, 'rgba(255, 198, 134, 0)');
-    fctx.fillStyle = fg;
-    fctx.fillRect(0, 0, 48, 48);
-    this.fireflySprite = ff;
+    const paintGlowDot = (ox, oy, size, color, coreStop = 0.28) => {
+      const cx = ox + size * 0.5;
+      const cy = oy + size * 0.5;
+      const r = size * 0.5;
+      const g = pctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+      g.addColorStop(0, '#fffafd');
+      g.addColorStop(coreStop, color);
+      g.addColorStop(0.62, this.hexToRgba(color, 0.36));
+      g.addColorStop(1, this.hexToRgba(color, 0));
+      pctx.fillStyle = g;
+      pctx.fillRect(ox, oy, size, size);
+    };
 
-    // Crisp 4-point star flare sprite
-    const sf = document.createElement('canvas');
-    sf.width = 48;
-    sf.height = 48;
-    Backgrounds.drawFourPointStar(sf.getContext('2d'), 24, 24, 15, 'rgba(255,240,250,1)', 1);
-    this.starFlareSprite = sf;
+    theme.heartColors.forEach((col, i) => paintGlowDot(i * 32, 0, 32, col, 0.32));
+    paintGlowDot(160, 0, 32, theme.ringColor, 0.24);
+    Backgrounds.drawFourPointStar(pctx, 192 + 32, 32, 20, 'rgba(255,240,250,1)', 1);
 
-    // Crisp floating mini-heart sprite
-    const mh = document.createElement('canvas');
-    mh.width = 28;
-    mh.height = 28;
-    this.drawMiniHeart(mh.getContext('2d'), 14, 14, 16, theme.accent, 0.92);
-    this.miniHeartSprite = mh;
+    const fg = pctx.createRadialGradient(256 + 32, 32, 0, 256 + 32, 32, 30);
+    fg.addColorStop(0, 'rgba(255, 240, 200, 0.55)');
+    fg.addColorStop(0.4, 'rgba(255, 196, 134, 0.18)');
+    fg.addColorStop(1, 'rgba(255, 196, 134, 0)');
+    pctx.fillStyle = fg;
+    pctx.fillRect(256, 0, 64, 64);
 
-    // Rebuild cached Chinese blessing text sprites (ZERO per-frame fillText or shadowBlur!)
-    this.rebuildWordSpriteCache();
+    this.drawMiniHeart(pctx, 16, 48, 18, theme.accent, 0.92);
+    this.particleAtlas = pa;
+
+    // 2. Single Packed Word Texture Atlas (ALL unique phrases packed into ONE canvas!)
+    this.rebuildWordAtlas();
   }
 
-  rebuildWordSpriteCache() {
-    this.wordSpriteCache.clear();
+  rebuildWordAtlas() {
+    this.wordAtlasRects.clear();
     const theme = this.getTheme();
     const phrases = this.getPhrases();
     const unique = [...new Set(phrases)];
-    const basePx = 28;
-    const scale = 2; // crisp 2x texture
-    const pad = 16;
+    const basePx = 24;
+    const texScale = 1.5;
+    const padX = 10;
+    const padY = 8;
+    const rowH = Math.ceil((basePx + padY * 2) * texScale);
+    const atlasW = 1024;
 
-    const measureCanvas = document.createElement('canvas');
-    const mctx = measureCanvas.getContext('2d');
+    const mCanvas = document.createElement('canvas');
+    const mctx = mCanvas.getContext('2d');
     const fontStr = `500 ${basePx}px "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif`;
     mctx.font = fontStr;
 
+    // Pack each unique phrase in 3 primary color variants (instead of 6 -> tiny 1MB atlas!)
+    const colorChoices = [theme.wordColors[0], theme.wordColors[1], theme.wordColors[3] || theme.wordColors[2]];
+    const items = [];
+    let curX = 2;
+    let curY = 2;
+
     unique.forEach((text) => {
       const tw = Math.ceil(mctx.measureText(text).width);
-      const cw = tw + pad * 2;
-      const ch = basePx + pad * 2;
-      theme.wordColors.forEach((col, cIdx) => {
-        const key = `${text}|${cIdx}`;
-        const c = document.createElement('canvas');
-        c.width = cw * scale;
-        c.height = ch * scale;
-        const g = c.getContext('2d');
-        g.scale(scale, scale);
-        g.font = fontStr;
-        g.textAlign = 'center';
-        g.textBaseline = 'middle';
-        // Soft subtle glow baked ONCE into the sprite
-        g.shadowColor = this.hexToRgba(col, 0.65);
-        g.shadowBlur = 7;
-        g.fillStyle = col;
-        g.fillText(text, cw * 0.5, ch * 0.5);
-        this.wordSpriteCache.set(key, { canvas: c, w: cw, h: ch, basePx });
+      const logicalW = tw + padX * 2;
+      const logicalH = basePx + padY * 2;
+      const pw = Math.ceil(logicalW * texScale);
+      colorChoices.forEach((col, cIdx) => {
+        if (curX + pw + 2 > atlasW) {
+          curX = 2;
+          curY += rowH + 2;
+        }
+        items.push({
+          key: `${text}|${cIdx}`,
+          text, col,
+          sx: curX, sy: curY, sw: pw, sh: rowH,
+          lw: logicalW, lh: logicalH,
+        });
+        curX += pw + 2;
       });
     });
+
+    const atlasH = Math.min(2048, curY + rowH + 4);
+    const atlas = document.createElement('canvas');
+    atlas.width = atlasW;
+    atlas.height = atlasH;
+    const g = atlas.getContext('2d');
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+
+    items.forEach((it) => {
+      g.save();
+      g.translate(it.sx, it.sy);
+      g.scale(texScale, texScale);
+      g.font = fontStr;
+      g.shadowColor = this.hexToRgba(it.col, 0.58);
+      g.shadowBlur = 5.5;
+      g.fillStyle = it.col;
+      g.fillText(it.text, it.lw * 0.5, it.lh * 0.5);
+      g.restore();
+      this.wordAtlasRects.set(it.key, {
+        sx: it.sx, sy: it.sy, sw: it.sw, sh: it.sh,
+        lw: it.lw, lh: it.lh, basePx,
+      });
+    });
+
+    this.wordAtlas = atlas;
   }
 
   resize() {
@@ -3692,14 +3723,20 @@ class StarryEngine {
     this.canvas.style.width = this.w + 'px';
     this.canvas.style.height = this.h + 'px';
 
+    if (this.bgCanvas) {
+      this.bgCanvas.width = Math.min(Math.floor((this.w + 48) * this.dpr), 1600);
+      this.bgCanvas.height = Math.min(Math.floor((this.h + 48) * this.dpr), 1200);
+    }
+
     this.rebuildBackdropCaches();
     this.rebuildGatherTargets();
   }
 
   rebuildBackdropCaches() {
-    const scaleW = Math.min(this.w * 1.12, 1440);
-    const scaleH = Math.min(this.h * 1.12, 1080);
-    this.nebulaCanvas = Backgrounds.buildNebulaCanvas(scaleW, scaleH, this.getTheme());
+    if (this.bgCanvas && this.bgCtx) {
+      const neb = Backgrounds.buildNebulaCanvas(this.bgCanvas.width, this.bgCanvas.height, this.getTheme());
+      this.bgCtx.drawImage(neb, 0, 0, this.bgCanvas.width, this.bgCanvas.height);
+    }
     this.drawBgCanvas = Backgrounds.buildDrawBg(this.w, this.h, this.config.drawBg);
     if (this.stage === 'drawing') {
       this.prepareHeartDrawing(true);
@@ -3718,16 +3755,16 @@ class StarryEngine {
 
   initAmbientStars() {
     this.ambientStars = [];
-    const n = this.w < 600 ? 68 : 115;
+    const n = this.w < 600 ? 58 : 96;
     for (let i = 0; i < n; i++) {
       this.ambientStars.push({
         x: Math.random(),
         y: Math.random(),
-        r: 0.6 + Math.random() * 1.1,
+        r: 0.65 + Math.random() * 1.1,
         phase: Math.random() * Math.PI * 2,
-        speed: 0.8 + Math.random() * 2.0,
+        speed: 0.8 + Math.random() * 1.8,
         isHeart: Math.random() < 0.16,
-        isFlare: Math.random() < 0.05,
+        isFlare: Math.random() < 0.06,
       });
     }
   }
@@ -3735,31 +3772,28 @@ class StarryEngine {
   initWords3D() {
     const phrases = this.getPhrases();
     const isMobile = this.w < 640;
-    // Lush word density around the heart (blazing fast thanks to pre-baked word sprites!)
-    const baseCount = isMobile ? 96 : 128;
+    const baseCount = isMobile ? 96 : 124;
     const count = Math.round(baseCount * (this.config.density || 1.0));
-    const theme = this.getTheme();
 
     this.words3D = [];
     for (let i = 0; i < count; i++) {
       const text = phrases[i % phrases.length];
-      // Viewport-aware 3D elliptical distribution so 30+ words ALWAYS frame the heart cleanly!
       const orbitAngle = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.45;
-      const tier = i % 3; // 0: upper band, 1: mid ring framing sides, 2: lower band
+      const tier = i % 3;
       let orbitRx, orbitRz, orbitY;
       if (isMobile) {
         if (tier === 0) {
           orbitRx = 95 + Math.random() * 185;
-          orbitRz = 160 + Math.random() * 260;
-          orbitY = -(210 + Math.random() * 240);
+          orbitRz = 160 + Math.random() * 250;
+          orbitY = -(205 + Math.random() * 235);
         } else if (tier === 2) {
           orbitRx = 95 + Math.random() * 195;
-          orbitRz = 160 + Math.random() * 260;
-          orbitY = 195 + Math.random() * 240;
+          orbitRz = 160 + Math.random() * 250;
+          orbitY = 195 + Math.random() * 235;
         } else {
-          orbitRx = 200 + Math.random() * 175;
-          orbitRz = 180 + Math.random() * 260;
-          orbitY = (Math.random() - 0.5) * 340;
+          orbitRx = 195 + Math.random() * 175;
+          orbitRz = 180 + Math.random() * 250;
+          orbitY = (Math.random() - 0.5) * 330;
         }
       } else {
         orbitRx = 260 + Math.random() * 440;
@@ -3774,8 +3808,6 @@ class StarryEngine {
       this.words3D.push({
         text,
         x, y, z,
-        vx: (Math.random() - 0.5) * 8,
-        vy: (Math.random() - 0.5) * 5,
         vz: 14 + Math.random() * 22,
         orbitRx,
         orbitRz,
@@ -3784,8 +3816,8 @@ class StarryEngine {
         orbitY,
         vortexDist: (isMobile ? 140 : 180) + (i / count) * (isMobile ? 280 : 520),
         vortexAngle: (i / count) * Math.PI * 6 + (i % 3) * ((Math.PI * 2) / 3),
-        colorIdx: i % theme.wordColors.length,
-        sizeBase: isMobile ? (15 + Math.random() * 10) : (15 + Math.random() * 13),
+        colorIdx: i % 3,
+        sizeBase: isMobile ? (15 + Math.random() * 9.5) : (15 + Math.random() * 12.5),
         phase: Math.random() * Math.PI * 2,
         sx: -999,
         sy: -999,
@@ -3796,10 +3828,12 @@ class StarryEngine {
         inGather: false,
       });
     }
+    this._projectedPool = Array.from({ length: count }, () => ({
+      wd: null, sx: 0, sy: 0, fs: 0, alpha: 0, z: 0,
+    }));
     this.rebuildGatherTargets();
   }
 
-  /* Neat horizontal rows shaped into a giant typography heart (exact match to f_028!) */
   rebuildGatherTargets() {
     if (!this.words3D.length) return;
     const isMobile = this.w < 640;
@@ -3876,15 +3910,13 @@ class StarryEngine {
     }
   }
 
-  /* Crisp, vivid, unmistakable 3D glowing particle heart (soft-glowing sprite particles + screen blending -> NEVER washed out or overexposed!) */
+  /* Vivid, crisp, jewel-like 3D particle heart (source-over single-atlas blitting -> blazing 60fps & clear unmistakable heart silhouette!) */
   initParticleHeart3D() {
     this.heartParticles3D = [];
     const isMobile = this.w < 640;
-    // Sprite-based rendering allows fewer, cleaner, sharper glowing dust specks -> locked 60fps & richer heart clarity!
-    const count = isMobile ? 1250 : 1750;
-    const scale = 12.6;
+    const count = isMobile ? 920 : 1350;
+    const scale = 12.8;
 
-    // Sample uniformly along heart arc length so top cleft & bottom cusp NEVER clump into glaring blobs!
     const lutN = 360;
     const lut = [];
     const cum = [0];
@@ -3918,26 +3950,26 @@ class StarryEngine {
 
       const band = Math.random();
       let fill, jitter, size, bright, zSpan;
-      if (band < 0.72) {
-        // Bold luminous contour shell (unmistakable clear heart silhouette!)
-        fill = 0.86 + Math.random() * 0.16;
+      if (band < 0.74) {
+        // Bold luminous pink contour shell (crystal clear heart outline without glaring white blowout)
+        fill = 0.85 + Math.random() * 0.17;
         jitter = 7.5;
-        size = 3.2 + Math.random() * 4.2;
-        bright = 0.52 + Math.random() * 0.36;
+        size = 4.6 + Math.random() * 5.2;
+        bright = 0.68 + Math.random() * 0.30;
         zSpan = 52;
-      } else if (band < 0.90) {
-        // Soft starry feathered edge
+      } else if (band < 0.91) {
+        // Soft starry feathered outer mist
         fill = 1.00 + Math.random() * 0.11;
         jitter = 10;
-        size = 2.2 + Math.random() * 3.0;
-        bright = 0.34 + Math.random() * 0.30;
+        size = 3.0 + Math.random() * 3.6;
+        bright = 0.44 + Math.random() * 0.32;
         zSpan = 64;
       } else {
-        // Airy cosmic stardust interior
+        // Airy interior cosmic stardust
         fill = 0.22 + Math.random() * 0.62;
         jitter = 14;
-        size = 2.0 + Math.random() * 2.8;
-        bright = 0.18 + Math.random() * 0.24;
+        size = 2.6 + Math.random() * 3.2;
+        bright = 0.24 + Math.random() * 0.26;
         zSpan = 74;
       }
 
@@ -3947,29 +3979,28 @@ class StarryEngine {
         z: (Math.random() - 0.5) * zSpan,
         size,
         bright,
-        colorIdx: i % 5,
+        srcX: (i % 5) * 32,
         phase: Math.random() * Math.PI * 2,
         twinkle: 1.5 + Math.random() * 2.8,
       });
     }
   }
 
-  /* 3 sweeping tilted Saturn-like glittering orbital starlight rings around the 3D particle heart */
   initOrbitRings() {
     this.orbitRings = [
       { rx: 345, rz: 130, tiltX: 0.42, tiltZ: -0.26, speed: 0.26, pts: [] },
       { rx: 310, rz: 122, tiltX: -0.34, tiltZ: 0.42, speed: -0.20, pts: [] },
       { rx: 385, rz: 108, tiltX: 0.22, tiltZ: 0.16, speed: 0.14, pts: [] },
     ];
-    const ptsPerRing = this.w < 640 ? 120 : 180;
+    const ptsPerRing = this.w < 640 ? 95 : 140;
     this.orbitRings.forEach((ring) => {
       for (let i = 0; i < ptsPerRing; i++) {
         ring.pts.push({
           angle: (i / ptsPerRing) * Math.PI * 2 + (Math.random() - 0.5) * 0.05,
           rJitter: (Math.random() - 0.5) * 7,
           yJitter: (Math.random() - 0.5) * 5,
-          size: 2.2 + Math.random() * 2.8,
-          alpha: 0.42 + Math.random() * 0.42,
+          size: 3.0 + Math.random() * 3.4,
+          alpha: 0.48 + Math.random() * 0.42,
         });
       }
     });
@@ -3977,7 +4008,7 @@ class StarryEngine {
 
   initWarpStreaks() {
     this.warpStreaks = [];
-    const n = this.w < 640 ? 80 : 140;
+    const n = this.w < 640 ? 75 : 130;
     for (let i = 0; i < n; i++) {
       this.warpStreaks.push({
         angle: Math.random() * Math.PI * 2,
@@ -3991,7 +4022,7 @@ class StarryEngine {
 
   initSnowflakes() {
     this.snowflakes = [];
-    const n = this.w < 640 ? 70 : 115;
+    const n = this.w < 640 ? 68 : 110;
     for (let i = 0; i < n; i++) {
       this.snowflakes.push({
         x: Math.random(),
@@ -4010,12 +4041,12 @@ class StarryEngine {
 
   initFireflies() {
     this.fireflies = [];
-    const n = this.w < 640 ? 22 : 36;
+    const n = this.w < 640 ? 18 : 30;
     for (let i = 0; i < n; i++) {
       this.fireflies.push({
         x: Math.random(),
         y: Math.random(),
-        r: 10 + Math.random() * 14,
+        r: 11 + Math.random() * 14,
         vx: (Math.random() - 0.5) * 0.016,
         vy: -0.004 - Math.random() * 0.012,
         phase: Math.random() * Math.PI * 2,
@@ -4036,7 +4067,7 @@ class StarryEngine {
     const cy = this.h * 0.46;
     const targetX = this.w * 0.5;
     const targetY = this.h * 0.80;
-    for (let i = 0; i < 54; i++) {
+    for (let i = 0; i < 48; i++) {
       const ang = -Math.PI * 0.5 + (Math.random() - 0.5) * Math.PI * 1.6;
       const spd = 70 + Math.random() * 210;
       this.introSparks.push({
@@ -4046,7 +4077,7 @@ class StarryEngine {
         vy: Math.sin(ang) * spd - 45,
         tx: targetX + (Math.random() - 0.5) * 12,
         ty: targetY + (Math.random() - 0.5) * 12,
-        r: 6 + Math.random() * 10,
+        r: 8 + Math.random() * 10,
         isHeart: Math.random() < 0.4,
       });
     }
@@ -4212,7 +4243,7 @@ class StarryEngine {
           y: by,
           vx: Math.cos(a) * spd + Math.cos(baseAng) * 110,
           vy: Math.sin(a) * spd + Math.sin(baseAng) * 110,
-          size: 8 + Math.random() * 12,
+          size: 10 + Math.random() * 12,
           isStar: k % 4 === 0,
           alpha: 1,
           decay: 0.58 + Math.random() * 0.32,
@@ -4247,7 +4278,7 @@ class StarryEngine {
     if (active && !this.gatherMode) {
       this.caughtText = null;
       this.gatherTrails = [];
-      for (let i = 0; i < 32; i++) {
+      for (let i = 0; i < 28; i++) {
         this.gatherTrails.push({
           x: Math.random() * this.w,
           y: Math.random() * this.h,
@@ -4282,7 +4313,7 @@ class StarryEngine {
     const isMobile = this.w < 640;
     const scale = Math.min(this.w, this.h) * (isMobile ? 0.0115 : 0.011);
     const particles = [];
-    const total = isMobile ? 140 : 200;
+    const total = isMobile ? 130 : 190;
     for (let i = 0; i < total; i++) {
       const t = (i / total) * Math.PI * 2 + (Math.random() - 0.5) * 0.06;
       const hx = 16 * Math.pow(Math.sin(t), 3);
@@ -4315,15 +4346,15 @@ class StarryEngine {
 
   pulseHeartTapBurst() {
     const { sx, sy } = this.heartCenterScreen;
-    for (let i = 0; i < 28; i++) {
-      const a = (i / 28) * Math.PI * 2 + Math.random() * 0.2;
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2 + Math.random() * 0.2;
       const spd = 75 + Math.random() * 180;
       this.heartTapSparks.push({
         x: sx,
         y: sy,
         vx: Math.cos(a) * spd,
         vy: Math.sin(a) * spd,
-        size: 10 + Math.random() * 10,
+        size: 12 + Math.random() * 10,
         isHeart: i % 2 === 0,
         alpha: 1,
       });
@@ -4355,10 +4386,10 @@ class StarryEngine {
   applyConfigChanges({ rebuildWords = false, rebuildBg = false, replayDraw = false } = {}) {
     if (rebuildBg) {
       this.rebuildBackdropCaches();
-      this.buildSprites();
+      this.buildAtlases();
     }
     if (rebuildWords) {
-      this.rebuildWordSpriteCache();
+      this.rebuildWordAtlas();
       this.initWords3D();
     }
     if (replayDraw) {
@@ -4374,7 +4405,7 @@ class StarryEngine {
   }
 
   /* ===========================================================
-     MAIN RENDER LOOP
+     MAIN RENDER LOOP (Zero-GC, GPU Layer Parallax)
      =========================================================== */
 
   loop(ts) {
@@ -4431,7 +4462,7 @@ class StarryEngine {
           y: pt.y + (Math.random() - 0.5) * 14,
           vx: (Math.random() - 0.5) * 55,
           vy: -15 - Math.random() * 55,
-          r: 8 + Math.random() * 8,
+          r: 10 + Math.random() * 8,
           alpha: 1,
           isHeart: Math.random() < 0.45,
         });
@@ -4482,11 +4513,15 @@ class StarryEngine {
 
       const mode = this.config.roamMode || 'orbit';
       const isMobile = this.w < 640;
-      for (const wd of this.words3D) {
+      const gTime = this.globalTime;
+      const lerpStep = Math.min(1, dt * 2.8);
+
+      for (let i = 0; i < this.words3D.length; i++) {
+        const wd = this.words3D[i];
         if (mode === 'free') {
           wd.z += wd.vz * spd * dt;
-          wd.x += Math.sin(this.globalTime * 0.35 + wd.phase) * 7 * dt;
-          wd.y += Math.cos(this.globalTime * 0.28 + wd.phase) * 5 * dt;
+          wd.x += Math.sin(gTime * 0.35 + wd.phase) * 7 * dt;
+          wd.y += Math.cos(gTime * 0.28 + wd.phase) * 5 * dt;
           if (wd.z > 620) {
             wd.z = -540;
             wd.x = (Math.random() - 0.5) * (isMobile ? 540 : 920);
@@ -4496,10 +4531,10 @@ class StarryEngine {
           wd.orbitAngle += wd.orbitSpeed * spd * dt;
           const tx = Math.cos(wd.orbitAngle) * wd.orbitRx;
           const tz = Math.sin(wd.orbitAngle) * wd.orbitRz;
-          const ty = wd.orbitY + Math.sin(this.globalTime * 0.55 + wd.phase) * 18;
-          wd.x += (tx - wd.x) * Math.min(1, dt * 2.8);
-          wd.y += (ty - wd.y) * Math.min(1, dt * 2.8);
-          wd.z += (tz - wd.z) * Math.min(1, dt * 2.8);
+          const ty = wd.orbitY + Math.sin(gTime * 0.55 + wd.phase) * 16;
+          wd.x += (tx - wd.x) * lerpStep;
+          wd.y += (ty - wd.y) * lerpStep;
+          wd.z += (tz - wd.z) * lerpStep;
         } else if (mode === 'warp') {
           wd.z += (wd.vz * 3.1 + 75) * spd * dt;
           if (wd.z > 640) {
@@ -4514,9 +4549,9 @@ class StarryEngine {
           const tx = Math.cos(wd.vortexAngle) * wd.vortexDist;
           const tz = Math.sin(wd.vortexAngle) * wd.vortexDist;
           const ty = Math.sin(wd.vortexAngle * 1.5 + wd.phase) * (isMobile ? 240 : 165);
-          wd.x += (tx - wd.x) * Math.min(1, dt * 2.8);
-          wd.y += (ty - wd.y) * Math.min(1, dt * 2.8);
-          wd.z += (tz - wd.z) * Math.min(1, dt * 2.8);
+          wd.x += (tx - wd.x) * lerpStep;
+          wd.y += (ty - wd.y) * lerpStep;
+          wd.z += (tz - wd.z) * lerpStep;
         }
       }
 
@@ -4534,13 +4569,13 @@ class StarryEngine {
       if (atmo === 'snow') {
         for (const sf of this.snowflakes) {
           sf.y += sf.speedY * spd * dt;
-          sf.x += Math.sin(this.globalTime * 0.9 + sf.swayPhase) * sf.swayAmp * dt;
+          sf.x += Math.sin(gTime * 0.9 + sf.swayPhase) * sf.swayAmp * dt;
           sf.rot += sf.rotSpd * dt;
           if (sf.y > 1.05) { sf.y = -0.05; sf.x = Math.random(); }
         }
       } else if (atmo === 'meteor') {
         for (const ff of this.fireflies) {
-          ff.x += (ff.vx + Math.sin(this.globalTime + ff.phase) * 0.008) * dt;
+          ff.x += (ff.vx + Math.sin(gTime + ff.phase) * 0.008) * dt;
           ff.y += ff.vy * dt;
           if (ff.y < -0.05) { ff.y = 1.05; ff.x = Math.random(); }
           if (ff.x < -0.05) ff.x = 1.05;
@@ -4591,16 +4626,27 @@ class StarryEngine {
   }
 
   /* ===========================================================
-     FAST SPRITE-ACCELERATED RENDERERS
+     ULTRA-FAST RENDERERS (Static GPU BG + Single-Atlas Blitting)
      =========================================================== */
+
+  updateBgParallax(ox, oy) {
+    if (!this.bgCanvas) return;
+    const cx = Math.max(-20, Math.min(20, Math.round(ox * 2) * 0.5));
+    const cy = Math.max(-20, Math.min(20, Math.round(oy * 2) * 0.5));
+    if (cx !== this._lastBgShiftX || cy !== this._lastBgShiftY) {
+      this._lastBgShiftX = cx;
+      this._lastBgShiftY = cy;
+      this.bgCanvas.style.transform = `translate3d(${cx}px, ${cy}px, 0)`;
+    }
+  }
 
   render() {
     const ctx = this.ctx;
-    ctx.save();
-    ctx.scale(this.dpr, this.dpr);
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    ctx.clearRect(0, 0, this.w, this.h);
 
     if (this.stage === 'intro' || this.stage === 'opening') {
-      this.renderNebulaBackdrop(ctx, 0, 0);
+      this.updateBgParallax(0, 0);
       this.renderAmbientStars(ctx, 1);
       if (this.stage === 'opening') {
         this.renderOpeningTransition(ctx);
@@ -4612,16 +4658,6 @@ class StarryEngine {
     } else if (this.stage === 'cosmos') {
       this.renderCosmosStage(ctx);
     }
-
-    ctx.restore();
-  }
-
-  renderNebulaBackdrop(ctx, offsetX, offsetY) {
-    if (!this.nebulaCanvas) return;
-    const pad = 38;
-    const ox = Math.max(-pad, Math.min(pad, offsetX));
-    const oy = Math.max(-pad, Math.min(pad, offsetY));
-    ctx.drawImage(this.nebulaCanvas, -pad + ox, -pad + oy, this.w + pad * 2, this.h + pad * 2);
   }
 
   drawMiniHeart(ctx, x, y, size, color, alpha = 1) {
@@ -4639,23 +4675,25 @@ class StarryEngine {
   }
 
   renderAmbientStars(ctx, alphaScale = 1) {
+    const pa = this.particleAtlas;
     const boost = this.config.particleBoost || 1;
     const count = Math.min(this.ambientStars.length, Math.floor(this.ambientStars.length * boost));
+    const gTime = this.globalTime;
     ctx.fillStyle = '#fff5fc';
     for (let i = 0; i < count; i++) {
       const s = this.ambientStars[i];
-      const tw = 0.42 + 0.58 * Math.sin(this.globalTime * s.speed + s.phase);
+      const tw = 0.42 + 0.58 * Math.sin(gTime * s.speed + s.phase);
       const x = s.x * this.w;
       const y = s.y * this.h;
       const a = tw * alphaScale;
-      if (s.isFlare && this.starFlareSprite) {
-        const d = s.r * 9.5;
-        ctx.globalAlpha = a * 0.72;
-        ctx.drawImage(this.starFlareSprite, x - d * 0.5, y - d * 0.5, d, d);
-      } else if (s.isHeart && this.miniHeartSprite) {
-        const d = s.r * 5.2;
-        ctx.globalAlpha = a * 0.58;
-        ctx.drawImage(this.miniHeartSprite, x - d * 0.5, y - d * 0.5, d, d);
+      if (s.isFlare && pa) {
+        const d = s.r * 10;
+        ctx.globalAlpha = a * 0.7;
+        ctx.drawImage(pa, 192, 0, 64, 64, x - d * 0.5, y - d * 0.5, d, d);
+      } else if (s.isHeart && pa) {
+        const d = s.r * 5.8;
+        ctx.globalAlpha = a * 0.6;
+        ctx.drawImage(pa, 0, 32, 32, 32, x - d * 0.5, y - d * 0.5, d, d);
       } else {
         ctx.globalAlpha = a * 0.78;
         ctx.fillRect(x, y, s.r * 1.6, s.r * 1.6);
@@ -4671,11 +4709,12 @@ class StarryEngine {
       ctx.drawImage(this.drawBgCanvas, 0, 0, this.w, this.h);
       ctx.globalAlpha = 1;
     }
+    const pa = this.particleAtlas;
+    if (!pa) return;
+    ctx.globalAlpha = 0.9;
     for (const p of this.introSparks) {
-      const sp = p.isHeart ? this.miniHeartSprite : this.starFlareSprite;
-      if (!sp) continue;
-      ctx.globalAlpha = 0.88;
-      ctx.drawImage(sp, p.x - p.r * 0.5, p.y - p.r * 0.5, p.r, p.r);
+      if (p.isHeart) ctx.drawImage(pa, 0, 32, 32, 32, p.x - p.r * 0.5, p.y - p.r * 0.5, p.r, p.r);
+      else ctx.drawImage(pa, 192, 0, 64, 64, p.x - p.r * 0.5, p.y - p.r * 0.5, p.r, p.r);
     }
     ctx.globalAlpha = 1;
   }
@@ -4697,13 +4736,15 @@ class StarryEngine {
       ctx.restore();
     }
 
-    for (const sp of this.pencilSparks) {
-      const spr = sp.isHeart ? this.miniHeartSprite : this.starFlareSprite;
-      if (!spr) continue;
-      ctx.globalAlpha = sp.alpha;
-      ctx.drawImage(spr, sp.x - sp.r * 0.5, sp.y - sp.r * 0.5, sp.r, sp.r);
+    const pa = this.particleAtlas;
+    if (pa) {
+      for (const sp of this.pencilSparks) {
+        ctx.globalAlpha = sp.alpha;
+        if (sp.isHeart) ctx.drawImage(pa, 0, 32, 32, 32, sp.x - sp.r * 0.5, sp.y - sp.r * 0.5, sp.r, sp.r);
+        else ctx.drawImage(pa, 192, 0, 64, 64, sp.x - sp.r * 0.5, sp.y - sp.r * 0.5, sp.r, sp.r);
+      }
+      ctx.globalAlpha = 1;
     }
-    ctx.globalAlpha = 1;
 
     const easeProg = prog < 0.5
       ? 2 * prog * prog
@@ -4723,9 +4764,9 @@ class StarryEngine {
 
     ctx.save();
     ctx.globalAlpha = alpha;
-    if (this.heartSprites[0]) {
+    if (this.particleAtlas) {
       const d = 64 * sc;
-      ctx.drawImage(this.heartSprites[0], tipX - d * 0.5, tipY - d * 0.5, d, d);
+      ctx.drawImage(this.particleAtlas, 0, 0, 32, 32, tipX - d * 0.5, tipY - d * 0.5, d, d);
     }
 
     ctx.translate(tipX, tipY);
@@ -4769,12 +4810,11 @@ class StarryEngine {
 
   renderBurstTransition(ctx) {
     const p = Math.min(1, this.stageTime / 1.45);
-    if (p < 0.32 && this.drawBgCanvas) {
+    if (p < 0.34 && this.drawBgCanvas) {
+      ctx.globalAlpha = 1 - p / 0.34;
       ctx.drawImage(this.drawBgCanvas, 0, 0, this.w, this.h);
-      ctx.fillStyle = `rgba(9, 5, 22, ${p / 0.32})`;
-      ctx.fillRect(0, 0, this.w, this.h);
+      ctx.globalAlpha = 1;
     } else {
-      this.renderNebulaBackdrop(ctx, 0, 0);
       this.renderAmbientStars(ctx, Math.min(1, (p - 0.25) / 0.5));
     }
 
@@ -4789,14 +4829,16 @@ class StarryEngine {
       ctx.restore();
     }
 
-    for (const h of this.burstHearts) {
-      if (h.alpha <= 0.01) continue;
-      const sp = h.isStar ? this.starFlareSprite : this.miniHeartSprite;
-      if (!sp) continue;
-      ctx.globalAlpha = h.alpha;
-      ctx.drawImage(sp, h.x - h.size * 0.5, h.y - h.size * 0.5, h.size, h.size);
+    const pa = this.particleAtlas;
+    if (pa) {
+      for (const h of this.burstHearts) {
+        if (h.alpha <= 0.01) continue;
+        ctx.globalAlpha = h.alpha;
+        if (h.isStar) ctx.drawImage(pa, 192, 0, 64, 64, h.x - h.size * 0.5, h.y - h.size * 0.5, h.size, h.size);
+        else ctx.drawImage(pa, 0, 32, 32, 32, h.x - h.size * 0.5, h.y - h.size * 0.5, h.size, h.size);
+      }
+      ctx.globalAlpha = 1;
     }
-    ctx.globalAlpha = 1;
 
     if (p > 0.55) {
       ctx.save();
@@ -4830,7 +4872,7 @@ class StarryEngine {
   }
 
   renderCosmosStage(ctx) {
-    this.renderNebulaBackdrop(ctx, -this.yaw * 14, -this.pitch * 18);
+    this.updateBgParallax(-Math.sin(this.yaw) * 14, -this.pitch * 18);
     this.renderAmbientStars(ctx, 1);
 
     if (this.config.roamMode === 'warp') {
@@ -4849,6 +4891,7 @@ class StarryEngine {
 
     this.renderWords3D(ctx);
 
+    const pa = this.particleAtlas;
     if (this.gatherTrails.length > 0) {
       ctx.save();
       ctx.lineWidth = 1.6;
@@ -4866,21 +4909,20 @@ class StarryEngine {
         ctx.moveTo(px, py);
         ctx.lineTo(cx, cy);
         ctx.stroke();
-        if (this.starFlareSprite) {
-          ctx.drawImage(this.starFlareSprite, cx - 7, cy - 7, 14, 14);
-        }
+        if (pa) ctx.drawImage(pa, 192, 0, 64, 64, cx - 8, cy - 8, 16, 16);
       }
       ctx.restore();
     }
 
     this.renderHeartFireworks(ctx);
-    for (const sp of this.heartTapSparks) {
-      const spr = sp.isHeart ? this.miniHeartSprite : this.starFlareSprite;
-      if (!spr) continue;
-      ctx.globalAlpha = sp.alpha;
-      ctx.drawImage(spr, sp.x - sp.size * 0.5, sp.y - sp.size * 0.5, sp.size, sp.size);
+    if (pa && this.heartTapSparks.length) {
+      for (const sp of this.heartTapSparks) {
+        ctx.globalAlpha = sp.alpha;
+        if (sp.isHeart) ctx.drawImage(pa, 0, 32, 32, 32, sp.x - sp.size * 0.5, sp.y - sp.size * 0.5, sp.size, sp.size);
+        else ctx.drawImage(pa, 192, 0, 64, 64, sp.x - sp.size * 0.5, sp.y - sp.size * 0.5, sp.size, sp.size);
+      }
+      ctx.globalAlpha = 1;
     }
-    ctx.globalAlpha = 1;
 
     if (this.caughtAlpha > 0.01 && this.caughtText) {
       this.renderCaughtBlessingCard(ctx);
@@ -4913,6 +4955,7 @@ class StarryEngine {
   renderAtmosphereLayer(ctx) {
     const atmo = this.config.atmosphere || 'meteor';
     const boost = this.config.particleBoost || 1;
+    const pa = this.particleAtlas;
 
     if (atmo === 'snow') {
       const n = Math.min(this.snowflakes.length, Math.floor(this.snowflakes.length * boost));
@@ -4941,15 +4984,14 @@ class StarryEngine {
       }
       ctx.restore();
     } else if (atmo === 'meteor') {
-      // Pre-baked firefly sprites (ZERO radial gradient allocation per frame!)
-      if (this.fireflySprite) {
+      if (pa) {
         const n = Math.min(this.fireflies.length, Math.floor(this.fireflies.length * boost));
         for (let i = 0; i < n; i++) {
           const ff = this.fireflies[i];
           const pulse = 0.4 + 0.6 * Math.sin(this.globalTime * 2.1 + ff.phase);
-          ctx.globalAlpha = 0.62 * pulse;
+          ctx.globalAlpha = 0.58 * pulse;
           const d = ff.r * 2.0;
-          ctx.drawImage(this.fireflySprite, ff.x * this.w - d * 0.5, ff.y * this.h - d * 0.5, d, d);
+          ctx.drawImage(pa, 256, 0, 64, 64, ff.x * this.w - d * 0.5, ff.y * this.h - d * 0.5, d, d);
         }
         ctx.globalAlpha = 1;
       }
@@ -4968,20 +5010,18 @@ class StarryEngine {
           ctx.moveTo(tx, ty);
           ctx.lineTo(m.x, m.y);
           ctx.stroke();
-          if (this.starFlareSprite) {
-            ctx.drawImage(this.starFlareSprite, m.x - 6, m.y - 6, 12, 12);
-          }
+          if (pa) ctx.drawImage(pa, 192, 0, 64, 64, m.x - 7, m.y - 7, 14, 14);
         }
         ctx.restore();
       }
-    } else if (atmo === 'romantic' && this.miniHeartSprite) {
+    } else if (atmo === 'romantic' && pa) {
       for (let i = 0; i < 14; i++) {
         const x = ((i * 0.17 + this.globalTime * 0.008) % 1.1 - 0.05) * this.w;
         const y = ((i * 0.23 - this.globalTime * 0.014 + 10) % 1.1 - 0.05) * this.h;
         const pulse = 0.25 + 0.32 * Math.sin(this.globalTime * 1.4 + i);
         const d = 12 + (i % 4) * 5;
         ctx.globalAlpha = pulse * 0.6;
-        ctx.drawImage(this.miniHeartSprite, x - d * 0.5, y - d * 0.5, d, d);
+        ctx.drawImage(pa, 0, 32, 32, 32, x - d * 0.5, y - d * 0.5, d, d);
       }
       ctx.globalAlpha = 1;
     }
@@ -4989,36 +5029,33 @@ class StarryEngine {
 
   renderParticleHeartAndRings(ctx) {
     const theme = this.getTheme();
+    const pa = this.particleAtlas;
+    if (!pa) return;
+
     const isMobile = this.w < 640;
     const fov = isMobile ? Math.min(this.w, this.h) * 1.06 : Math.min(this.w, this.h) * 0.88;
     const camDist = isMobile ? 790 : 720;
-    const beat = 1 + Math.sin(this.globalTime * 2.3) * 0.028;
+    const beat = 1 + Math.sin(this.globalTime * 2.3) * 0.026;
+    const halfW = this.w * 0.5;
+    const halfH = this.h * 0.48;
 
-    // 1. Update hit-test screen center + subtle glass aura halo circle
-    const centerP = this.project3D(0, 0, 0, fov, camDist, 0);
-    if (centerP) {
-      const auraR = 235 * centerP.scale * beat;
-      this.heartCenterScreen = { sx: centerP.sx, sy: centerP.sy, radius: auraR * 0.88 };
-      ctx.strokeStyle = theme.accentBorder.replace('0.65', '0.14').replace('0.68', '0.14');
-      ctx.lineWidth = 0.9;
-      ctx.beginPath();
-      ctx.arc(centerP.sx, centerP.sy, auraR * 1.14, 0, Math.PI * 2);
-      ctx.stroke();
-    }
+    // 1. Update hit-test screen center + faint glass aura circle
+    const centerScale = fov / camDist;
+    const auraR = 235 * centerScale * beat;
+    this.heartCenterScreen = { sx: halfW, sy: halfH, radius: auraR * 0.88 };
+    ctx.strokeStyle = theme.accentBorder.replace('0.65', '0.15').replace('0.68', '0.15');
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.arc(halfW, halfH, auraR * 1.14, 0, Math.PI * 2);
+    ctx.stroke();
 
-    // 2. Render 3 tilted orbital rings & 3D particle heart with 'screen' blend
-    // ('screen' produces rich luminous pink-violet shimmer that NEVER blows out to glaring white!)
-    ctx.save();
-    ctx.globalCompositeOperation = 'screen';
-
+    // Standard hardware-accelerated 'source-over' single-atlas blitting (zero TBDR readback stalls!)
     const cyFull = Math.cos(this.yaw);
     const syFull = Math.sin(this.yaw);
     const cp = Math.cos(this.pitch);
     const sp = Math.sin(this.pitch);
-    const halfW = this.w * 0.5;
-    const halfH = this.h * 0.48;
 
-    // Rings
+    // 2. Render 3 sweeping tilted orbital rings
     for (let rIdx = 0; rIdx < this.orbitRings.length; rIdx++) {
       const ring = this.orbitRings[rIdx];
       const rotOff = this.globalTime * ring.speed;
@@ -5027,11 +5064,10 @@ class StarryEngine {
       const ctxTiltZ = Math.cos(ring.tiltZ);
       const stxTiltZ = Math.sin(ring.tiltZ);
 
-      // Delicate translucent elliptical light thread
       ctx.beginPath();
       let started = false;
-      for (let s = 0; s <= 56; s++) {
-        const a = (s / 56) * Math.PI * 2;
+      for (let s = 0; s <= 48; s++) {
+        const a = (s / 48) * Math.PI * 2;
         const rx = Math.cos(a) * ring.rx;
         const rz = Math.sin(a) * ring.rz;
         const y1 = -rz * stxTiltX;
@@ -5052,39 +5088,35 @@ class StarryEngine {
         else ctx.lineTo(px, py);
       }
       ctx.strokeStyle = theme.ringColor;
-      ctx.globalAlpha = 0.24;
+      ctx.globalAlpha = 0.25;
       ctx.lineWidth = 1.0;
       ctx.stroke();
 
-      // Ring dust sprites
-      if (this.ringSprite) {
-        const pts = ring.pts;
-        for (let i = 0; i < pts.length; i++) {
-          const pt = pts[i];
-          const a = pt.angle + rotOff;
-          const rx = Math.cos(a) * (ring.rx + pt.rJitter);
-          const ry = pt.yJitter;
-          const rz = Math.sin(a) * (ring.rz + pt.rJitter);
-          const y1 = ry * ctxTiltX - rz * stxTiltX;
-          const z1 = ry * stxTiltX + rz * ctxTiltX;
-          const x2 = rx * ctxTiltZ - y1 * stxTiltZ;
-          const y2 = rx * stxTiltZ + y1 * ctxTiltZ;
+      const pts = ring.pts;
+      for (let i = 0; i < pts.length; i++) {
+        const pt = pts[i];
+        const a = pt.angle + rotOff;
+        const rx = Math.cos(a) * (ring.rx + pt.rJitter);
+        const ry = pt.yJitter;
+        const rz = Math.sin(a) * (ring.rz + pt.rJitter);
+        const y1 = ry * ctxTiltX - rz * stxTiltX;
+        const z1 = ry * stxTiltX + rz * ctxTiltX;
+        const x2 = rx * ctxTiltZ - y1 * stxTiltZ;
+        const y2 = rx * stxTiltZ + y1 * ctxTiltZ;
 
-          const rx1 = x2 * cyFull - z1 * syFull;
-          const rz1 = x2 * syFull + z1 * cyFull;
-          const ry2 = y2 * cp - rz1 * sp;
-          const rz2 = y2 * sp + rz1 * cp;
-          const depth = camDist - rz2;
-          if (depth < 45) continue;
-          const sc = fov / depth;
-          const d = pt.size * sc * 1.45;
-          ctx.globalAlpha = pt.alpha * Math.min(0.9, sc);
-          ctx.drawImage(this.ringSprite, halfW + rx1 * sc - d * 0.5, halfH + ry2 * sc - d * 0.5, d, d);
-        }
+        const rx1 = x2 * cyFull - z1 * syFull;
+        const rz1 = x2 * syFull + z1 * cyFull;
+        const ry2 = y2 * cp - rz1 * sp;
+        const rz2 = y2 * sp + rz1 * cp;
+        const depth = camDist - rz2;
+        if (depth < 45) continue;
+        const sc = fov / depth;
+        const d = pt.size * sc * 1.35;
+        ctx.globalAlpha = pt.alpha * Math.min(0.92, sc);
+        ctx.drawImage(pa, 160, 0, 32, 32, halfW + rx1 * sc - d * 0.5, halfH + ry2 * sc - d * 0.5, d, d);
       }
 
-      // Delicate orbiting comet sparkle
-      if (rIdx < 2 && this.starFlareSprite) {
+      if (rIdx < 2) {
         const ca = this.globalTime * (rIdx === 0 ? 0.85 : -0.65) + rIdx * 2.1;
         const rx = Math.cos(ca) * ring.rx;
         const rz = Math.sin(ca) * ring.rz;
@@ -5094,20 +5126,19 @@ class StarryEngine {
         const y2 = rx * stxTiltZ + y1 * ctxTiltZ;
         const pHead = this.project3D(x2, y2, z1, fov, camDist);
         if (pHead) {
-          const d = 14 * pHead.scale;
-          ctx.globalAlpha = 0.78;
-          ctx.drawImage(this.starFlareSprite, pHead.sx - d * 0.5, pHead.sy - d * 0.5, d, d);
+          const d = 15 * pHead.scale;
+          ctx.globalAlpha = 0.82;
+          ctx.drawImage(pa, 192, 0, 64, 64, pHead.sx - d * 0.5, pHead.sy - d * 0.5, d, d);
         }
       }
     }
 
-    // 3. Render 3D Luminous Particle Heart using pre-baked sprites (inline trig -> blazing 60fps!)
+    // 3. Render 3D Luminous Pink Particle Heart (single atlas, vivid yet velvety, zero white glare!)
     const heartYaw = Math.sin(this.yaw) * 0.44;
     const cyH = Math.cos(heartYaw);
     const syH = Math.sin(heartYaw);
     const boost = this.config.particleBoost || 1;
     const pCount = Math.min(this.heartParticles3D.length, Math.floor(this.heartParticles3D.length * boost));
-    const sprites = this.heartSprites;
     const gTime = this.globalTime;
 
     for (let i = 0; i < pCount; i++) {
@@ -5124,20 +5155,22 @@ class StarryEngine {
       if (depth < 45) continue;
 
       const sc = fov / depth;
-      const tw = 0.68 + 0.32 * Math.sin(gTime * p.twinkle + p.phase);
-      const d = p.size * sc * 1.48;
-      ctx.globalAlpha = Math.min(0.88, p.bright * tw);
-      ctx.drawImage(sprites[p.colorIdx], halfW + x1 * sc - d * 0.5, halfH + y2 * sc - d * 0.5, d, d);
+      const tw = 0.72 + 0.28 * Math.sin(gTime * p.twinkle + p.phase);
+      const d = p.size * sc * 1.42;
+      ctx.globalAlpha = Math.min(0.92, p.bright * tw);
+      ctx.drawImage(pa, p.srcX, 0, 32, 32, halfW + x1 * sc - d * 0.5, halfH + y2 * sc - d * 0.5, d, d);
     }
-
-    ctx.restore();
+    ctx.globalAlpha = 1;
   }
 
   renderWords3D(ctx) {
+    const atlas = this.wordAtlas;
+    if (!atlas) return;
+    const rects = this.wordAtlasRects;
     const isMobile = this.w < 640;
     const fov = isMobile ? Math.min(this.w, this.h) * 0.94 : Math.min(this.w, this.h) * 0.80;
     const camDist = isMobile ? 840 : 720;
-    const fontScale = (this.config.fontScale || 1.0) * (isMobile ? 0.86 : 1.0);
+    const fontScale = (this.config.fontScale || 1.0) * (isMobile ? 0.88 : 1.0);
     const dimForCaught = this.caughtAlpha > 0.01 ? (1 - this.caughtAlpha * 0.62) : 1;
 
     const cy = Math.cos(this.yaw);
@@ -5147,9 +5180,13 @@ class StarryEngine {
     const halfW = this.w * 0.5;
     const halfH = this.h * 0.48;
 
-    const projected = [];
-    for (let i = 0; i < this.words3D.length; i++) {
-      const wd = this.words3D[i];
+    let count = 0;
+    const pool = this._projectedPool;
+    const words = this.words3D;
+    const gp = this.gatherProgress;
+
+    for (let i = 0; i < words.length; i++) {
+      const wd = words[i];
       const x1 = wd.x * cy - wd.z * sy;
       const z1 = wd.x * sy + wd.z * cy;
       const y2 = wd.y * cp - z1 * sp;
@@ -5157,7 +5194,7 @@ class StarryEngine {
       const depth = camDist - z2;
       const valid = depth >= 45;
 
-      if (!valid && this.gatherProgress < 0.05) {
+      if (!valid && gp < 0.05) {
         wd.sScale = 0;
         continue;
       }
@@ -5170,10 +5207,9 @@ class StarryEngine {
       let sx = baseSx;
       let syPos = baseSy;
       let fs = wd.sizeBase * baseScale * fontScale;
-      let alpha = Math.max(0.16, Math.min(0.95, (baseScale - 0.28) * 1.18));
+      let alpha = Math.max(0.18, Math.min(0.96, (baseScale - 0.26) * 1.22));
 
-      if (this.gatherProgress > 0.005) {
-        const gp = this.gatherProgress;
+      if (gp > 0.005) {
         if (wd.inGather) {
           sx = baseSx + (wd.gx - baseSx) * gp;
           syPos = baseSy + (wd.gy - baseSy) * gp;
@@ -5185,46 +5221,53 @@ class StarryEngine {
         }
       }
 
-      if (alpha < 0.04 || fs < 7) {
-        wd.sScale = 0;
-        continue;
-      }
-      if (sx < -200 || sx > this.w + 200 || syPos < -70 || syPos > this.h + 70) {
+      if (alpha < 0.04 || fs < 7 || sx < -200 || sx > this.w + 200 || syPos < -70 || syPos > this.h + 70) {
         wd.sScale = 0;
         continue;
       }
 
       wd.sx = sx;
       wd.sy = syPos;
-      wd.sScale = this.gatherProgress > 0.5 ? 1 : baseScale;
+      wd.sScale = gp > 0.5 ? 1 : baseScale;
 
-      projected.push({
-        wd, sx, sy: syPos, fs, alpha: alpha * dimForCaught,
-        z: wd.inGather && this.gatherProgress > 0.5 ? 100 : baseZ,
-      });
+      const slot = pool[count++];
+      slot.wd = wd;
+      slot.sx = sx;
+      slot.sy = syPos;
+      slot.fs = fs;
+      slot.alpha = alpha * dimForCaught;
+      slot.z = wd.inGather && gp > 0.5 ? 100 : baseZ;
     }
 
-    projected.sort((a, b) => a.z - b.z);
+    // Insertion sort on pre-allocated slice (zero allocations, near-O(n) on coherent 3D depths!)
+    for (let i = 1; i < count; i++) {
+      const cur = pool[i];
+      let j = i - 1;
+      while (j >= 0 && pool[j].z > cur.z) {
+        pool[j + 1] = pool[j];
+        j--;
+      }
+      pool[j + 1] = cur;
+    }
 
-    // Stamp pre-baked text sprites via GPU drawImage (20x faster than fillText + shadowBlur!)
-    const cache = this.wordSpriteCache;
-    for (let i = 0; i < projected.length; i++) {
-      const item = projected[i];
-      const sprite = cache.get(`${item.wd.text}|${item.wd.colorIdx}`);
-      if (!sprite) continue;
-      const ratio = item.fs / sprite.basePx;
-      const dw = sprite.w * ratio;
-      const dh = sprite.h * ratio;
+    for (let i = 0; i < count; i++) {
+      const item = pool[i];
+      const r = rects.get(`${item.wd.text}|${item.wd.colorIdx}`);
+      if (!r) continue;
+      const ratio = item.fs / r.basePx;
+      const dw = r.lw * ratio;
+      const dh = r.lh * ratio;
       ctx.globalAlpha = item.alpha;
-      ctx.drawImage(sprite.canvas, item.sx - dw * 0.5, item.sy - dh * 0.5, dw, dh);
+      ctx.drawImage(atlas, r.sx, r.sy, r.sw, r.sh, item.sx - dw * 0.5, item.sy - dh * 0.5, dw, dh);
     }
     ctx.globalAlpha = 1;
   }
 
   renderHeartFireworks(ctx) {
     if (!this.heartFireworks.length) return;
+    const pa = this.particleAtlas;
     ctx.save();
-    ctx.globalCompositeOperation = 'screen';
+    ctx.lineCap = 'round';
 
     for (const fw of this.heartFireworks) {
       const p = Math.min(1, fw.age / fw.duration);
@@ -5232,13 +5275,12 @@ class StarryEngine {
       const fade = p < 0.58 ? 1 : Math.max(0, 1 - (p - 0.58) / 0.42);
       const gravityY = p * p * 22;
 
-      if (p < 0.7 && this.starFlareSprite) {
+      if (p < 0.7 && pa) {
         const d = (24 - p * 14);
         ctx.globalAlpha = Math.max(0, 1 - p * 1.4);
-        ctx.drawImage(this.starFlareSprite, fw.cx - d * 0.5, fw.cy - d * 0.5, d, d);
+        ctx.drawImage(pa, 192, 0, 64, 64, fw.cx - d * 0.5, fw.cy - d * 0.5, d, d);
       }
 
-      ctx.lineCap = 'round';
       for (const pt of fw.particles) {
         const curScale = 0.20 + expand * 1.05;
         const tailScale = Math.max(0.08, curScale - pt.trail * (1 - p * 0.65));
@@ -5248,17 +5290,17 @@ class StarryEngine {
         const y0 = fw.cy + pt.dy * tailScale + gravityY * 0.82;
 
         ctx.strokeStyle = pt.color;
-        ctx.globalAlpha = fade * 0.85;
+        ctx.globalAlpha = fade * 0.88;
         ctx.lineWidth = Math.max(0.9, pt.size * 0.65 * (1 - p * 0.35));
         ctx.beginPath();
         ctx.moveTo(x0, y0);
         ctx.lineTo(x1, y1);
         ctx.stroke();
 
-        if (pt.star && fade > 0.25 && this.starFlareSprite) {
-          const d = pt.size * 4.2;
-          ctx.globalAlpha = fade * 0.85;
-          ctx.drawImage(this.starFlareSprite, x1 - d * 0.5, y1 - d * 0.5, d, d);
+        if (pt.star && fade > 0.25 && pa) {
+          const d = pt.size * 4.5;
+          ctx.globalAlpha = fade * 0.88;
+          ctx.drawImage(pa, 192, 0, 64, 64, x1 - d * 0.5, y1 - d * 0.5, d, d);
         }
       }
     }
@@ -5315,13 +5357,13 @@ class StarryEngine {
     ctx.fillText(this.caughtText, 0, 2);
     ctx.shadowBlur = 0;
 
-    if (this.starFlareSprite) {
+    if (this.particleAtlas) {
       const tw1 = 0.75 + 0.25 * Math.sin(this.globalTime * 5);
       const tw2 = 0.75 + 0.25 * Math.cos(this.globalTime * 4.2);
       const d1 = 22 * tw1;
       const d2 = 24 * tw2;
-      ctx.drawImage(this.starFlareSprite, -bw * 0.16 - d1 * 0.5, -bh * 0.5 - d1 * 0.5, d1, d1);
-      ctx.drawImage(this.starFlareSprite, -d2 * 0.5, bh * 0.5 + 24 - d2 * 0.5, d2, d2);
+      ctx.drawImage(this.particleAtlas, 192, 0, 64, 64, -bw * 0.16 - d1 * 0.5, -bh * 0.5 - d1 * 0.5, d1, d1);
+      ctx.drawImage(this.particleAtlas, 192, 0, 64, 64, -d2 * 0.5, bh * 0.5 + 24 - d2 * 0.5, d2, d2);
     }
 
     ctx.restore();
@@ -5918,7 +5960,14 @@ class StarryEngine {
 
   els.savePngBtn.addEventListener('click', () => {
     try {
-      const dataUrl = canvas.toDataURL('image/png');
+      const exp = document.createElement('canvas');
+      exp.width = canvas.width;
+      exp.height = canvas.height;
+      const ectx = exp.getContext('2d');
+      const bg = document.getElementById('bgCanvas');
+      if (bg && engine.stage !== 'drawing') ectx.drawImage(bg, 0, 0, exp.width, exp.height);
+      ectx.drawImage(canvas, 0, 0);
+      const dataUrl = exp.toDataURL('image/png');
       const a = document.createElement('a');
       a.href = dataUrl;
       a.download = `2027-starry-blessing-${Date.now()}.png`;
